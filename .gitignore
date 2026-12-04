@@ -2,3 +2,6 @@
 *.pem
 ignore/*
 tools/migration/config.yaml
+/tools/migration/.venv
+tools/migration/config_example.yaml
+tools/migration/config_example.yaml

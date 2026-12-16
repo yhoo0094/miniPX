@@ -65,7 +65,7 @@ const route = useRoute();
 const newOrderSeq = route.query.orderSeq;
 
 // 폼 데이터
-const newOrder = ref<NewOrder>({});
+const newOrder = ref<NewOrder>({} as NewOrder);   // 조회 또는 초기화 전에는 빈 값
 const DEFAULT_NEW_ORDER: NewOrder = {
   newOrderSeq: 0,
   userSeq: 0,

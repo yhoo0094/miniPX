@@ -132,7 +132,7 @@ const itemSeq = route.query.itemSeq;
 const mode = ref<'view' | 'modify'>('view');
 
 // 폼 데이터
-const itemDetail = ref<ItemDetail>({});
+const itemDetail = ref<ItemDetail>({} as ItemDetail);   // 조회 또는 초기화 전에는 빈 값
 const DEFAULT_ITEM_DETAIL: ItemDetail = {
   itemSeq: '',
   itemNm: '',

@@ -1,25 +1,4 @@
-import type { UserType } from '@/types/user/user.base.type';
-import type { Store } from 'pinia';
+import type { useUserStore } from '@/stores/userStore';
 
-export interface UserState {
-  user: UserType | null;
-  authMap: Record<string, number>;
-}
-
-export interface UserActions {
-  setUserInfo(userInfo: UserType): void;
-  logout(): Promise<void>;
-  setAuth(path: string, grade: number): void;
-  getAuth(path: string): number | undefined;
-}
-
-export interface UserGetters {
-  userId: string;
-  userNm: string;
-  aiOpenYn: string;
-  credit: number | '';
-  roleSeq: number | '';
-}
-
-// 최종 UserStore 타입
-export type PiniaUserStoreType = Store<'user', UserState, UserGetters, UserActions>;
+// 스토어 정의에서 타입을 가져온다 (따로 적으면 실제 스토어와 어긋날 수 있음)
+export type PiniaUserStoreType = ReturnType<typeof useUserStore>;

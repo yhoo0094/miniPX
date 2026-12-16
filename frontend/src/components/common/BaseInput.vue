@@ -28,7 +28,7 @@ import { ref, computed } from 'vue';
 interface Props {
   id?: string;
   label?: string;
-  type?: 'text' | 'number' | 'password';
+  type?: 'text' | 'number' | 'password' | 'date';
   modelValue: string | number;
   placeholder?: string;
   disabled?: boolean;
@@ -54,7 +54,7 @@ const props = withDefaults(defineProps<Props>(), {
 
   // ✅ Emits 타입 정의
   const emit = defineEmits<{
-    (e: 'update:modelValue', value: string): void;
+    (e: 'update:modelValue', value: string | number): void;
   }>();
   
   /* base-input(wrapper)에 적용될 style */

@@ -45,7 +45,7 @@ npx vue-tsc --noEmit         # 타입 검사
 - MySQL과 Redis(기본 `localhost:6379`)가 필요하다. AI 상담 기능은 Qdrant(기본 `127.0.0.1:6333`)도 쓴다.
 - 필요한 환경 변수: `MPX_DATABASE_URL`, `MPX_DATABASE_USERNAME`, `MPX_DATABASE_PASSWORD`, `JWT_SECRET`, `OPENAI_API_KEY`, `MPX_RESET_PASSWORD`
 - 자동 테스트는 사실상 없다. 프론트엔드는 테스트가 없고, 백엔드는 DB 등이 필요한 `contextLoads` 하나뿐이다. 수정 후에는 빌드와 타입 검사를 돌리고, 화면 동작은 직접 확인한다.
-- `vue-tsc`에는 기존 오류가 있다(2026-12-16 기준 17건). 새 오류를 늘리지 않는다.
+- `vue-tsc` 오류는 0건을 유지한다.
 
 ## 프론트엔드 규칙
 

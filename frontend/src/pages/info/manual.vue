@@ -126,7 +126,7 @@
     </section>
     <!-- 버튼 -->
     <div v-if="authLv > 1" class="btn-box">
-      <BaseButton type="button" height="2.125rem" @click="moveToMngManual" class="action-btn">
+      <BaseButton type="button" height="2.125rem" @click="moveToMngManual()" class="action-btn">
         등록
       </BaseButton>
     </div>  

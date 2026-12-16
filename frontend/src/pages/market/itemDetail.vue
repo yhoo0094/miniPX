@@ -45,7 +45,7 @@
         <div class="field-wrap">
           <label v-if="mode === 'view' && itemDetail" class="label">
             {{ sumPrice.toLocaleString() }}
-            <span v-if="itemDetail.unit > 1">(개당 {{ itemDetail.price.toLocaleString() }}원)</span>
+            <span v-if="itemDetail.unit > 1">(개당 {{ Number(itemDetail.price).toLocaleString() }}원)</span>
           </label>
           <BaseInput v-else v-model="itemDetail.price" />
         </div>
@@ -104,7 +104,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, computed, watch  } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useUserStore } from '@/stores/userStore';
 import api from '@/plugins/axios';
 import BaseInput from '@/components/common/BaseInput.vue';
@@ -120,6 +120,7 @@ import type { ItemDetail } from '@/types/item/item.detail.type';
 import { getCodeList } from '@/api/code';
 
 const route = useRoute();
+const router = useRouter();
 const userStore = useUserStore();
 const uiStore = useUiStore();
 const toastRef = ref();
@@ -148,8 +149,9 @@ const DEFAULT_ITEM_DETAIL: ItemDetail = {
   imgPath: '',
 };
 const sumPrice = computed(() => {
-  if (!itemDetail.value) return 0;
-  return itemDetail.value.unitPrice * itemDetail.value.cnt;
+  // 수정한 값이 바로 반영되도록 조회 때 받은 unitPrice 대신 현재 값으로 계산
+  const { price, unit, cnt } = itemDetail.value;
+  return Number(price) * unit * cnt || 0;
 });
 
 // 이미지
@@ -193,7 +195,7 @@ const handleCategoryChange = (option: { codeDetail: string }) => {
 };
 
 // 상품상세 조회
-const getItemDetail = async () => {
+const getItemDetail = async (itemSeq: unknown) => {
   uiStore.showLoading('상품 정보를 조회 중입니다...');
 
   try {
@@ -334,8 +336,16 @@ const upsertItem = async () => {
                                    {withCredentials: true,}); // ✅ 쿠키 쓰면 필수
 
     if (response.data?.[Constant.RESULT] === Constant.RESULT_SUCCESS) {
-      toastRef.value?.showToast('저장되었습니다.');
+      // 신규 등록이면 채번된 번호를 반영해, 다시 저장해도 중복 등록되지 않게 한다
+      const savedItemSeq = itemDetail.value.itemSeq || response.data.OUT_DATA.itemSeq;
+      itemDetail.value.itemSeq = savedItemSeq;
+      imageFile.value = null;
       changeToView();
+      toastRef.value?.showToast('저장되었습니다.');
+
+      // 새로고침해도 같은 상품이 열리도록 주소를 맞추고, 저장된 값으로 다시 조회
+      await router.replace({ path: route.path, query: { itemSeq: savedItemSeq } });
+      await getItemDetail(savedItemSeq);
     } else {
       toastRef.value?.showToast(
         response.data?.OUT_RESULT_MSG || '저장에 실패했습니다.'
@@ -382,7 +392,7 @@ const decreaseUnit = async () => {
 onMounted(() => {
   getCategoryOptionList();
   if (itemSeq) { 
-    getItemDetail(); 
+    getItemDetail(itemSeq); 
   } else {
     itemDetail.value = { ...DEFAULT_ITEM_DETAIL };
     changeToModify();

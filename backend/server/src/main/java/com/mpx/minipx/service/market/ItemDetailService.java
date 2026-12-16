@@ -14,6 +14,7 @@ import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.mpx.minipx.controller.common.BaseController;
@@ -89,6 +90,7 @@ public class ItemDetailService {
      * @생성일: 2025. 12. 20.
      * @설명: 아이템 정보 저장
      */    
+    @Transactional   // 색인(Qdrant)에 실패하면 상품 저장도 취소
     public Map<String, Object> upsertItem(Map<String, Object> inData, MultipartFile imageFile) {
         Map<String, Object> result = new HashMap<>();
 
@@ -147,7 +149,8 @@ public class ItemDetailService {
                 qdrantService.qdrantUpsertItem(inData);
             } 
         	
-            result.put(Constant.OUT_DATA, affected);
+            // 신규 등록이면 insertItem에서 채번된 상품일련번호가 들어 있다
+            result.put(Constant.OUT_DATA, Map.of("itemSeq", inData.get("itemSeq")));
             result.put(Constant.RESULT, Constant.RESULT_SUCCESS);
         } else {
             result.put(Constant.OUT_DATA, affected);

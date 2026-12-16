@@ -159,6 +159,12 @@ const initDefaultDates = () => {
   searchForm.value.endDate = end;
 };
 
+/** 주문 이미지 경로 (이미지가 없으면 undefined) */
+const getOrderImageUrl = (orderDvcd: string, img?: string): string | undefined => {
+  if (!img) return undefined;
+  return orderDvcd === '01' ? `/api/item/getItemImage?img=${img}` : `/api/itemNew/getItemNewImage?img=${img}`;
+};
+
 /** 주문 목록 조회 */
 const searchOrders = async () => {
   try {
@@ -192,8 +198,7 @@ const searchOrders = async () => {
         orderStatusCode,
         orderStatusCodeNm: row.orderStatusCodeNm,
         orderStatusNm,
-        imgFile:
-          row.orderDvcd == '01'? `/api/item/getItemImage?img=${row.img}` : `/api/itemNew/getItemNewImage?img=${row.img}`,
+        imgFile: getOrderImageUrl(row.orderDvcd, row.img),
       } as Order;
     });
 

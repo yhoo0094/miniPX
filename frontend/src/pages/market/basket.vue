@@ -164,7 +164,7 @@ const clickDeleteBtn = async (index: number) => {
       toastRef.value?.showToast(response.data?.OUT_RESULT_MSG || "삭제 실패");
     }
   } catch (error) {
-    toastRef.value?.showToast("장바구니 추가 중 오류 발생");
+    toastRef.value?.showToast("삭제 중 오류가 발생했습니다");
   } finally {
     uiStore.hideLoading();
   }
@@ -209,41 +209,36 @@ const requestOrderApi = async (itemSeqList: number[]) => {
 };
 
 
-//수량 증가
-const increaseCnt = async (index: number) => {
+//수량 변경 (저장에 성공한 경우에만 화면에 반영)
+const changeCnt = async (index: number, diff: 1 | -1) => {
+  const item = BasketTypes.value[index];
+  const cnt = item.cnt + item.unit * diff;
+  const unitCnt = item.unitCnt + diff;
+
   try {
     uiStore.showLoading('수량 변경 중입니다...');
-      BasketTypes.value[index].cnt = BasketTypes.value[index].cnt + BasketTypes.value[index].unit;
-      BasketTypes.value[index].unitCnt++;
-    const response = await updateBasketCnt(BasketTypes.value[index]);
+    const response = await updateBasketCnt({ ...item, cnt, unitCnt });
 
-    if (response.data?.RESULT !== Constant.RESULT_SUCCESS) {
+    if (response.data?.RESULT === Constant.RESULT_SUCCESS) {
+      item.cnt = cnt;
+      item.unitCnt = unitCnt;
+    } else {
       toastRef.value?.showToast(response.data?.OUT_RESULT_MSG || "수량 변경 실패");
     }
   } catch (error) {
-    toastRef.value?.showToast("장바구니 추가 중 오류 발생");
+    toastRef.value?.showToast("수량 변경 중 오류가 발생했습니다");
   } finally {
     uiStore.hideLoading();
   }
 };
 
+//수량 증가
+const increaseCnt = (index: number) => changeCnt(index, 1);
+
 //수량 감소
 const decreaseCnt = async (index: number) => {
   if (BasketTypes.value[index].cnt > BasketTypes.value[index].unit) {
-    try {
-      uiStore.showLoading('수량 변경 중입니다...');
-      BasketTypes.value[index].cnt = BasketTypes.value[index].cnt - BasketTypes.value[index].unit;
-      BasketTypes.value[index].unitCnt--;
-      const response = await updateBasketCnt(BasketTypes.value[index]);
-
-      if (response.data?.RESULT !== Constant.RESULT_SUCCESS) {
-        toastRef.value?.showToast(response.data?.OUT_RESULT_MSG || "수량 변경 실패");
-      }
-    } catch (error) {
-      toastRef.value?.showToast("장바구니 추가 중 오류 발생");
-    } finally {
-      uiStore.hideLoading();
-    }
+    await changeCnt(index, -1);
   }
 };
 

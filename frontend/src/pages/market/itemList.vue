@@ -148,6 +148,7 @@ const handleCategoryChange = (option: { codeDetailNm: string; codeDetail: string
   if (!option.codeDetail) {
     subCategoryOptions.value = [];
     selectedSubCategory.value = '';
+    getItemList();
     return;
   }
 

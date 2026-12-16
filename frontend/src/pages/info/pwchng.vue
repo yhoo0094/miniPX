@@ -102,7 +102,7 @@ const changePassword = async () => {
     );
 
     if (response.data?.RESULT) {
-      alert('비밀번호가 변경되었습니다.');
+      alert('비밀번호가 변경되었습니다.\n다른 기기에서는 다시 로그인해야 합니다.');
 
       form.currentPassword = '';
       form.newPassword = '';

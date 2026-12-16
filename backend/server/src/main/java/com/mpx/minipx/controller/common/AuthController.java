@@ -1,16 +1,13 @@
 package com.mpx.minipx.controller.common;
 
 import com.mpx.minipx.entity.TbUser;
-import com.mpx.minipx.entity.TbToken;
 import com.mpx.minipx.framework.util.Constant;
 import com.mpx.minipx.framework.util.JwtUtil;
 import com.mpx.minipx.repository.RedisPermissionRepository;
-import com.mpx.minipx.repository.TbTokenRepository;
 import com.mpx.minipx.repository.TbUserRepository;
 import com.mpx.minipx.service.common.AuthService;
 
 import io.jsonwebtoken.Claims;
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -34,9 +31,6 @@ public class AuthController {
 	
     @Autowired
     private TbUserRepository tbUserRepository;	
-    
-    @Autowired
-    private TbTokenRepository tbTokenRepository;    
     
     @Autowired
     private RedisPermissionRepository redisPermissionRepository;      
@@ -109,48 +103,25 @@ public class AuthController {
             return ResponseEntity.status(401).body("Invalid refresh token");
         }        
         String userId = claims.getSubject();
+        String tokenId = claims.get("tokenId", String.class);
 
-        // 저장된 토큰과 비교
-        Optional<TbToken> saved = tbTokenRepository.findByUserId(userId);
-        if (saved.isPresent()) {
-            String savedToken = saved.get().getToken(); // TbToken의 token 필드
-            if (!refreshToken.equals(savedToken)) {
-                return ResponseEntity.status(401).body("Invalid refresh token");
-            }
-        } else {
+        // 삭제되었거나 사용 중지된 계정은 재발급하지 않는다
+        TbUser user = tbUserRepository.findByUserId(userId); 
+        if (user == null || "N".equals(user.getUseYn())) {
+            return ResponseEntity.status(401).body("Unavailable user");
+        }
+
+        // 로그아웃되지 않은 기기인지 확인하고 유지 기간 연장
+        // (여러 탭이 동시에 재발급해도 실패하지 않도록 토큰 문자열은 비교하지 않는다)
+        if (tokenId == null || !authService.extendRefreshToken(tokenId, userId, Constant.REFRESH_TOKEN_VALIDITY)) {
             return ResponseEntity.status(401).body("Refresh token not found");
         }
 
-        TbUser user = tbUserRepository.findByUserId(userId); 
-        
-        // accessToken 생성
+        // accessToken, refreshToken 재발급
         String newAccessToken = JwtUtil.generateToken(user, jwtSecret, Constant.ACCESS_TOKEN_VALIDITY);
-        Cookie accessCookie = new Cookie("accessToken", newAccessToken);
-        accessCookie.setHttpOnly(true);
-//        accessCookie.setSecure(true);		//HTTPS에서만 전송(주석 풀어야함)
-        accessCookie.setSecure(false);		//개발용도        
-        accessCookie.setMaxAge((int)Constant.REFRESH_TOKEN_VALIDITY);
-        accessCookie.setPath("/");     
-        response.addCookie(accessCookie);
-        
-        // refreshToken 생성
-        String newRefreshToken = JwtUtil.generateToken(user, jwtSecret, Constant.REFRESH_TOKEN_VALIDITY);
-        Cookie refreshCookie = new Cookie("refreshToken", newRefreshToken);
-        refreshCookie.setHttpOnly(true);  // JavaScript에서 쿠키에 접근 불가
-//        refreshCookie.setSecure(true);		//HTTPS에서만 전송(주석 풀어야함)
-        refreshCookie.setSecure(false);		//개발용도         
-        refreshCookie.setMaxAge((int)Constant.REFRESH_TOKEN_VALIDITY);
-        refreshCookie.setPath("/");       // 전체 경로에 대해 유효 
-        response.addCookie(refreshCookie);	// 쿠키를 응답에 추가
-        
-        // refreshToken을 DB에 저장
-        authService.saveRefreshToken(
-    	    user.getUserId(),
-    	    user.getUserSeq(),
-    	    newRefreshToken,                     // JWT 문자열
-    	    Constant.REFRESH_TOKEN_VALIDITY,  
-    	    (String) inData.get("remoteAddr") // 사용자 기기 정보
-    	);        
+        String newRefreshToken = JwtUtil.generateRefreshToken(user, jwtSecret, tokenId);
+        response.addCookie(JwtUtil.createTokenCookie("accessToken", newAccessToken));
+        response.addCookie(JwtUtil.createTokenCookie("refreshToken", newRefreshToken));
         
         return ResponseEntity.ok(result);
     }

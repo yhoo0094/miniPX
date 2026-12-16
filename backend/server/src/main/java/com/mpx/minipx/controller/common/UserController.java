@@ -76,8 +76,8 @@ public class UserController {
         }        
         String userId = (String) claims.get("userId");    
         
-        // DB에서 refreshToken 제거
-        userService.logout(userId, request);
+        // DB에서 로그아웃하는 기기의 로그인 정보 제거
+        userService.logout(userId, JwtUtil.extractTokenId(request, jwtSecret), request);
 
         // 쿠키 삭제 (accessToken + refreshToken)
         Cookie accessDel = new Cookie("accessToken", null);
@@ -115,7 +115,7 @@ public class UserController {
         inData.put("userId", (String) claims.get("userId"));
         inData.put("userSeq", claims.get("userSeq"));
         
-        Map<String, Object> result = userService.changePassword(inData);
+        Map<String, Object> result = userService.changePassword(inData, JwtUtil.extractTokenId(request, jwtSecret));
 
         return ResponseEntity.ok(result);
     }      

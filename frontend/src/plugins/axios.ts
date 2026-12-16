@@ -15,6 +15,7 @@ const api: AxiosInstance = axios.create({
 
 // ✅ 응답 인터셉터 (401 → 토큰 재발급)
 let isSessionExpiredHandled = false;
+let reissuePromise: Promise<unknown> | null = null;   // 진행 중인 재발급 (동시에 만료된 요청이 함께 사용)
 api.interceptors.response.use(
   response => response,
   async (error: AxiosError) => {
@@ -28,10 +29,9 @@ api.interceptors.response.use(
       originalRequest._retry = true;
 
       try {
-        const res = await api.post('/auth/reissue', {});
-        if (res.status === 200) {
-          return api(originalRequest);
-        }
+        reissuePromise ??= api.post('/auth/reissue', {}).finally(() => { reissuePromise = null; });
+        await reissuePromise;
+        return api(originalRequest);
       } catch (e) {
         if (!isSessionExpiredHandled) {
           isSessionExpiredHandled = true;

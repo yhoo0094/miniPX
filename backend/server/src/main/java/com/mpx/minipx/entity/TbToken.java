@@ -19,13 +19,13 @@ import lombok.NoArgsConstructor;
 public class TbToken {
     
 	@Id
+    @Column(name = "TOKEN_ID")
+    @JsonProperty("tokenId")
+    private String tokenId;		// 로그인할 때마다 발급(기기별 1건)
+
     @Column(name = "USER_ID")
     @JsonProperty("userId")
     private String userId;
-
-    @Column(name = "TOKEN")
-    @JsonProperty("token")
-    private String token;
 
     @Column(name = "CREATE_DTTI")
     @JsonProperty("createDtti")

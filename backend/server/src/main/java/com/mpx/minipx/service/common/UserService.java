@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -27,7 +28,6 @@ import com.mpx.minipx.repository.TbTokenRepository;
 //import com.mpx.minipx.framework.aop.ControllerAdvice;
 import com.mpx.minipx.repository.TbUserRepository;
 
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 
@@ -64,10 +64,10 @@ public class UserService {
      * @메소드명: logout
      * @작성자: KimSangMin
      * @생성일: 2025. 7. 3.
-     * @설명: 로그아웃
+     * @설명: 로그아웃(요청한 기기만)
      */
     @Transactional
-    public Map<String, Object> logout(String userId, HttpServletRequest request) {
+    public Map<String, Object> logout(String userId, String tokenId, HttpServletRequest request) {
     	Map<String, Object> result = new HashMap<>();
 
         //ip구하기
@@ -81,7 +81,9 @@ public class UserService {
         //로그인 정보 저장
         saveLoginLog(user, userId, ip, "02");
         
-    	tbTokenRepository.deleteByUserId(userId);
+    	if (tokenId != null) {
+    		tbTokenRepository.deleteByTokenIdAndUserId(tokenId, userId);
+    	}
     	return result;
     }    
     
@@ -126,6 +128,13 @@ public class UserService {
             return result;
         }
         
+        // 사용 중지된 계정
+        if ("N".equals(user.getUseYn())) {
+            result.put(Constant.RESULT, Constant.RESULT_FAILURE);
+            result.put(Constant.OUT_RESULT_MSG, "사용이 중지된 계정입니다. 관리자에게 문의하세요.");
+            return result;
+        }
+        
         //로그인 정보 저장
         saveLoginLog(user, userId, ip, "01");
         
@@ -147,29 +156,18 @@ public class UserService {
 
         // accessToken 생성
         String accessToken = JwtUtil.generateToken(user, jwtSecret, Constant.ACCESS_TOKEN_VALIDITY);
-        Cookie accessCookie = new Cookie("accessToken", accessToken);
-        accessCookie.setHttpOnly(true);
-//        accessCookie.setSecure(true);		//HTTPS에서만 전송(주석 풀어야함)
-        accessCookie.setSecure(false);		//개발용도
-        accessCookie.setMaxAge((int)Constant.ACCESS_TOKEN_VALIDITY);
-        accessCookie.setPath("/");   
-        result.put("accessToken", accessCookie);	//컨트롤러에서 response에 추가해야함
+        result.put("accessToken", JwtUtil.createTokenCookie("accessToken", accessToken));	//컨트롤러에서 response에 추가해야함
         
-        // refreshToken 생성
-        String refreshToken = JwtUtil.generateToken(user, jwtSecret, Constant.REFRESH_TOKEN_VALIDITY);
-        Cookie refreshCookie = new Cookie("refreshToken", refreshToken);
-        refreshCookie.setHttpOnly(true);  // JavaScript에서 쿠키에 접근 불가
-//        refreshCookie.setSecure(true);    //HTTPS에서만 전송(주석 풀어야함)     
-        refreshCookie.setSecure(false);      //개발용도                     
-        refreshCookie.setMaxAge((int)Constant.REFRESH_TOKEN_VALIDITY);
-        refreshCookie.setPath("/");       // 전체 경로에 대해 유효 
-        result.put("refreshToken", refreshCookie);	//컨트롤러에서 response에 추가해야함
+        // refreshToken 생성 (로그인할 때마다 tokenId를 새로 발급해 기기별로 로그인 유지)
+        String tokenId = UUID.randomUUID().toString();
+        String refreshToken = JwtUtil.generateRefreshToken(user, jwtSecret, tokenId);
+        result.put("refreshToken", JwtUtil.createTokenCookie("refreshToken", refreshToken));	//컨트롤러에서 response에 추가해야함
         
-        // refreshToken을 DB에 저장
+        // 로그인 기기 정보를 DB에 저장
         authService.saveRefreshToken(
+    	    tokenId,
     	    user.getUserId(),
     	    user.getUserSeq(),
-    	    refreshToken,                     // JWT 문자열
     	    Constant.REFRESH_TOKEN_VALIDITY,  
     	    (String) inData.get("remoteAddr") // 사용자 기기 정보
     	);
@@ -199,9 +197,10 @@ public class UserService {
      * @메소드명: changePassword
      * @작성자: KimSangMin
      * @생성일: 2025. 12. 23.
-     * @설명: 비밀번호 변경
+     * @설명: 비밀번호 변경(요청한 기기를 제외한 다른 기기는 로그아웃)
      */    
-    public Map<String, Object> changePassword(Map<String, Object> inData) {
+    @Transactional
+    public Map<String, Object> changePassword(Map<String, Object> inData, String tokenId) {
         Map<String, Object> result = new HashMap<>();
         
         // 사용자 조회
@@ -227,6 +226,7 @@ public class UserService {
         int affected = sqlSession.update("com.mpx.minipx.mapper.UserMapper.changePassword", inData);
 
         if (affected > 0) {
+            authService.removeOtherLogins(user.getUserId(), tokenId);
             result.put(Constant.OUT_DATA, affected);
             result.put(Constant.RESULT, Constant.RESULT_SUCCESS);
         } else {

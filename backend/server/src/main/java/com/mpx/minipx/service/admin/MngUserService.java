@@ -11,9 +11,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.mpx.minipx.controller.common.BaseController;
+import com.mpx.minipx.entity.TbUser;
 import com.mpx.minipx.framework.util.Constant;
+import com.mpx.minipx.repository.TbUserRepository;
+import com.mpx.minipx.service.common.AuthService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -28,6 +32,12 @@ public class MngUserService {
     
     @Autowired
     private BCryptPasswordEncoder passwordEncoder;      
+    
+    @Autowired
+    private TbUserRepository tbUserRepository;
+    
+    @Autowired
+    private AuthService authService;
     
     @Value("${app.reset-password}")
     private String resetPassword;  // 초기화 비밀번호      
@@ -71,6 +81,7 @@ public class MngUserService {
      * @생성일: 2025. 12. 26.
      * @설명: 사용자 수정
      */    
+    @Transactional
     public Map<String, Object> updateUser(Map<String, Object> inData) {
         Map<String, Object> result = new HashMap<>();
 
@@ -85,7 +96,13 @@ public class MngUserService {
             return result;
         }
         
+        TbUser before = tbUserRepository.findByUserSeq(((Number) inData.get("userSeq")).longValue());
         int affected = sqlSession.update("com.mpx.minipx.mapper.MngUserMapper.updateUser", inData);
+        
+        // 사용 중지하거나 아이디를 바꾸면 기존 로그인을 모두 해제
+        if (affected > 0 && ("N".equals(inData.get("useYn")) || !before.getUserId().equals(inData.get("userId")))) {
+            authService.removeOtherLogins(before.getUserId(), null);
+        }
 		
         result.put(Constant.OUT_DATA, affected);
         result.put(Constant.RESULT, Constant.RESULT_SUCCESS);

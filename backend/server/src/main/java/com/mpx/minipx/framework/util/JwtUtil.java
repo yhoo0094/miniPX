@@ -44,6 +44,40 @@ public class JwtUtil {
     }
 	
 	/**
+	 * @메소드명: generateRefreshToken
+	 * @작성자: KimSangMin
+	 * @생성일: 2026. 12. 16.
+	 * @설명: refreshToken 생성(기기별 로그인을 구분하는 tokenId 포함)
+	 */
+	public static String generateRefreshToken(TbUser tbUser, String base64Secret, String tokenId) {
+        SecretKey key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(base64Secret));
+
+        return Jwts.builder()
+                .setSubject(tbUser.getUserId())
+                .claim("tokenId", tokenId)
+                .setIssuedAt(new Date())
+                .setExpiration(new Date(System.currentTimeMillis() + Constant.REFRESH_TOKEN_VALIDITY))
+                .signWith(key, SignatureAlgorithm.HS512)
+                .compact();
+    }
+
+	/**
+	 * @메소드명: createTokenCookie
+	 * @작성자: KimSangMin
+	 * @생성일: 2026. 12. 16.
+	 * @설명: 토큰 쿠키 생성. accessToken이 만료돼도 쿠키가 남아 있어야 재발급이 되므로 둘 다 refreshToken 유효기간을 쓴다
+	 */
+	public static Cookie createTokenCookie(String name, String token) {
+        Cookie cookie = new Cookie(name, token);
+        cookie.setHttpOnly(true);			// JavaScript에서 쿠키에 접근 불가
+//        cookie.setSecure(true);			//HTTPS에서만 전송(주석 풀어야함)
+        cookie.setSecure(false);			//개발용도
+        cookie.setMaxAge((int)(Constant.REFRESH_TOKEN_VALIDITY / 1000));	// 밀리초 → 초
+        cookie.setPath("/");				// 전체 경로에 대해 유효
+        return cookie;
+    }
+
+	/**
 	 * @메소드명: refreshToken
 	 * @작성자: KimSangMin
 	 * @생성일: 2025. 7. 1.
@@ -105,6 +139,20 @@ public class JwtUtil {
         }
     }    
     
+    /**
+     * @메소드명: extractTokenId
+     * @작성자: KimSangMin
+     * @생성일: 2026. 12. 16.
+     * @설명: 쿠키의 refreshToken에서 요청한 기기의 tokenId 추출. 없거나 만료되었으면 null을 반환한다
+     */
+    public static String extractTokenId(HttpServletRequest request, String base64Secret) {
+        try {
+            return validateToken(extractTokenFromCookies(request, "refreshToken"), base64Secret).get("tokenId", String.class);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /**
      * @메소드명: extractTokenFromCookies
      * @작성자: KimSangMin

@@ -36,8 +36,9 @@
 
     <!-- 상품 목록 표시 -->
     <div class="item-list">
-      <div class="item-card" v-for="(item, index) in itemList" :key="item.itemSeq" >
-        <div class="image-box" @click="clickItemCard(item.itemSeq)">
+      <div class="item-card" :class="{ 'sold-out': isSoldOut(item) }"
+        v-for="item in itemList" :key="item.itemSeq">
+        <div class="image-box" @click="clickItemCard(item)">
           <LazyImg
             v-if="item.img" 
             :src="getItemImageUrl(item.img)"
@@ -45,10 +46,11 @@
             class="item-image"
           />
           <span v-else class="no-image">이미지 없음</span>
+          <span v-if="isSoldOut(item)" class="sold-out-badge">품절</span>
         </div>
 
         <div class="info-main">
-          <div class="item-name" :title="item.itemNm" @click="clickItemCard(item.itemSeq)">
+          <div class="item-name" :title="item.itemNm" @click="clickItemCard(item)">
               <span v-if="item.unit > 1">{{ item.itemNm }} {{ item.unit }}개</span>
               <span v-else>{{ item.itemNm }}</span>
           </div>
@@ -64,7 +66,8 @@
           <div class="saleCnt">
             판매 횟수: {{ item.saleCnt }}
           </div>          
-          <BaseButton stop @click="clickBasketBtn(item)" class="basket-button" type="button" size="sm">🛒 장바구니</BaseButton>
+          <BaseButton stop @click="clickBasketBtn(item)" class="basket-button" type="button" size="sm"
+            :disabled="isSoldOut(item)">🛒 장바구니</BaseButton>
         </div>
       </div>
 
@@ -195,16 +198,20 @@ const getItemImageUrl = (img: string) => {
   return `/api/item/getItemImage?img=${img}`;
 };
 
+// 품절 상품 여부
+const isSoldOut = (item: ItemType) => item.soldOutYn === 'Y';
+
 //상품 상세보기
-const clickItemCard = (itemSeq: number) => {
+const clickItemCard = (item: ItemType) => {
   router.push({
     path: '/market/itemDetail',
-    query: { itemSeq }
+    query: { itemSeq: item.itemSeq }
   });
 };
 
 //장바구니
 const clickBasketBtn = async (item: ItemType) => {
+  if (isSoldOut(item)) return;
   try {
     uiStore.showLoading('장바구니에 담는 중입니다...');
     item.cnt = 1;
@@ -336,6 +343,23 @@ const moveToItemDetail = () => {
 .item-image:hover {
   transform: scale(1.1);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* 품절 상품: 이미지를 흐리게 표시한다 */
+.item-card.sold-out .item-image,
+.item-card.sold-out .no-image {
+  opacity: 0.35;
+}
+
+.sold-out-badge {
+  position: absolute;
+  padding: 0.25rem 0.75rem;
+  border-radius: 62.4375rem;
+  background: rgba(15, 23, 42, 0.75);
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  pointer-events: none;
 }
 
 .no-image {

@@ -24,7 +24,7 @@
         </div>
         <input ref="fileInputRef" type="file" accept="image/*" class="file-input-hidden" @change="handleImageChange" />
       </div>
-      <div v-if="mode === 'view'" class="form-row">
+      <div v-if="mode === 'view' && !isSoldOut" class="form-row">
         <label class="label">개수</label>
         <div class="field-wrap small cnt-box">
           <button type="button" class="cnt-btn" @click="decreaseCnt">−</button>
@@ -91,10 +91,11 @@
         <BaseButton variant="danger" v-if="mode === 'modify'" type="button" @click="changeToView" class="action-btn">
           취소
         </BaseButton>           
-        <BaseButton v-if="mode === 'view'" type="button" @click="upsertBasket" class="action-btn">
+        <span v-if="mode === 'view' && isSoldOut" class="sold-out-text">품절된 상품입니다.</span>
+        <BaseButton v-if="mode === 'view' && !isSoldOut" type="button" @click="upsertBasket" class="action-btn">
           장바구니
         </BaseButton>
-        <BaseButton v-if="mode === 'view'" type="button" @click="requestOrder" class="action-btn">
+        <BaseButton v-if="mode === 'view' && !isSoldOut" type="button" @click="requestOrder" class="action-btn">
           구매요청
         </BaseButton>
       </div>
@@ -131,6 +132,9 @@ const itemSeq = route.query.itemSeq;
 
 // 화면 모드
 const mode = ref<'view' | 'modify'>('view');
+
+// 저장된 품절 여부(수정 중 토글 값이 아니라 조회한 값을 기준으로 버튼을 숨긴다)
+const isSoldOut = ref(false);
 
 // 폼 데이터
 const itemDetail = ref<ItemDetail>({} as ItemDetail);   // 조회 또는 초기화 전에는 빈 값
@@ -208,6 +212,7 @@ const getItemDetail = async (itemSeq: unknown) => {
     itemDetail.value = response.data?.OUT_DATA;
     itemDetail.value.imgPath = '/api/item/getItemImage?img=' + itemDetail.value.img;
     itemDetail.value.cnt = 1;
+    isSoldOut.value = data.soldOutYn === 'Y';
 
     // 이미지 URL이 내려오는 경우
     if (data.img) {
@@ -260,6 +265,7 @@ const validateForm = (): boolean => {
 
 // 장바구니
 const upsertBasket = async () => {
+  if (isSoldOut.value) return;
   try {
     uiStore.showLoading('장바구니에 담는 중입니다...');
 
@@ -280,6 +286,7 @@ const upsertBasket = async () => {
 
 // 구매요청
 const requestOrder = async () => {
+  if (isSoldOut.value) return;
   try {
     uiStore.showLoading('구매 요청 중입니다...');
 
@@ -519,6 +526,12 @@ onMounted(() => {
   display: flex;
   justify-content: flex-end;
   gap: 0.5rem;
+}
+
+.sold-out-text {
+  align-self: center;
+  font-weight: 700;
+  color: #dc2626;
 }
 
 .action-btn{

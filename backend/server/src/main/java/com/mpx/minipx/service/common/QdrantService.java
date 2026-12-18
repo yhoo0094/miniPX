@@ -395,16 +395,26 @@ public class QdrantService {
      * @작성자: KimSangMin
      * @생성일: 2025. 12. 17.
      * @설명: 상품 임베딩 텍스트 생성
+     *        상품명과 분류만 넣는다. 상품 설명(RMRK)은 여러 상품이 같은 문구를 써서
+     *        넣으면 오히려 유사도 검색 정확도가 떨어진다. 형식을 바꾸면 전체 색인을 다시 만들어야 한다.
      */
     private String buildEmbeddingTextItem(Map p) {
-        // 너무 길게 하지 말고, 핵심 필드만
         return String.format(
-            "itemNm:%s | itemTypeCodeNm:%s | itemDtlTypeCodeNm:%s | rmrk:%s",
+            "상품명: %s / 분류: %s > %s",
             nullToEmpty((String)p.get("itemNm")),
             nullToEmpty((String)p.get("itemTypeCodeNm")),
-            nullToEmpty((String)p.get("itemDtlTypeCodeNm")),
-            nullToEmpty((String)p.get("rmrk"))
+            nullToEmpty((String)p.get("itemDtlTypeCodeNm"))
         );
+    }
+
+    /**
+     * @메소드명: buildItemSearchText
+     * @작성자: KimSangMin
+     * @생성일: 2026. 12. 19.
+     * @설명: 상품 목록 검색어를 상품 임베딩 텍스트와 같은 형식으로 만든다(유사도 정확도 향상)
+     */
+    public String buildItemSearchText(String keyword) {
+        return "상품명: " + keyword;
     }
     
     /**

@@ -49,6 +49,19 @@ public class ItemController {
     }
 
     /**
+     * @메소드명: getSimilarItemList
+     * @작성자: KimSangMin
+     * @생성일: 2026. 12. 19.
+     * @설명: 검색어와 비슷한 상품 목록 조회(유사도 검색)
+     */
+    @PostMapping("/getSimilarItemList")
+    public Map<String, Object> getSimilarItemList(@RequestBody Map<String, Object> inData,
+                                                  HttpServletRequest request,
+                                                  HttpServletResponse response) throws Exception {
+        return itemService.getSimilarItemList(inData);
+    }
+
+    /**
      * 
      * @메소드명: getItemImage
      * @작성자: KimSangMin

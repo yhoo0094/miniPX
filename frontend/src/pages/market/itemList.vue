@@ -34,48 +34,54 @@
       </div>
     </div>
 
-    <!-- 상품 목록 표시 -->
-    <div class="item-list">
-      <div class="item-card" :class="{ 'sold-out': isSoldOut(item) }"
-        v-for="item in itemList" :key="item.itemSeq">
-        <div class="image-box" @click="clickItemCard(item)">
-          <LazyImg
-            v-if="item.img" 
-            :src="getItemImageUrl(item.img)"
-            alt="상품 이미지"
-            class="item-image"
-          />
-          <span v-else class="no-image">이미지 없음</span>
-          <span v-if="isSoldOut(item)" class="sold-out-badge">품절</span>
+    <!-- 상품 목록 표시(상품명 검색 결과, 비슷한 상품) -->
+    <template v-for="section in itemSections" :key="section.key">
+      <h3 v-if="section.title" class="section-title">
+        {{ section.title }}<span class="section-desc">검색어와 비슷한 상품이에요. 정확하지 않을 수 있어요.</span>
+      </h3>
+      <div class="item-list">
+        <div class="item-card" :class="{ 'sold-out': isSoldOut(item) }"
+          v-for="item in section.list" :key="item.itemSeq">
+          <div class="image-box" @click="clickItemCard(item)">
+            <LazyImg
+              v-if="item.img" 
+              :src="getItemImageUrl(item.img)"
+              alt="상품 이미지"
+              class="item-image"
+            />
+            <span v-else class="no-image">이미지 없음</span>
+            <span v-if="isSoldOut(item)" class="sold-out-badge">품절</span>
+          </div>
+
+          <div class="info-main">
+            <div class="item-name" :title="item.itemNm" @click="clickItemCard(item)">
+                <span v-if="item.unit > 1">{{ item.itemNm }} {{ item.unit }}개</span>
+                <span v-else>{{ item.itemNm }}</span>
+            </div>
+            <div class="item-price">
+              {{ item.unitPrice.toLocaleString()}}원<span v-if="item.unit > 1">(개당 {{ item.price.toLocaleString() }}원)</span>
+            </div>
+          </div>
+
+          <div class="info-row">
+            <!-- <div class="rating">
+              {{ item.starRating }}
+            </div> -->
+            <div class="saleCnt">
+              판매 횟수: {{ item.saleCnt }}
+            </div>          
+            <BaseButton stop @click="clickBasketBtn(item)" class="basket-button" type="button" size="sm"
+              :disabled="isSoldOut(item)">🛒 장바구니</BaseButton>
+          </div>
         </div>
 
-        <div class="info-main">
-          <div class="item-name" :title="item.itemNm" @click="clickItemCard(item)">
-              <span v-if="item.unit > 1">{{ item.itemNm }} {{ item.unit }}개</span>
-              <span v-else>{{ item.itemNm }}</span>
-          </div>
-          <div class="item-price">
-            {{ item.unitPrice.toLocaleString()}}원<span v-if="item.unit > 1">(개당 {{ item.price.toLocaleString() }}원)</span>
-          </div>
-        </div>
-
-        <div class="info-row">
-          <!-- <div class="rating">
-            {{ item.starRating }}
-          </div> -->
-          <div class="saleCnt">
-            판매 횟수: {{ item.saleCnt }}
-          </div>          
-          <BaseButton stop @click="clickBasketBtn(item)" class="basket-button" type="button" size="sm"
-            :disabled="isSoldOut(item)">🛒 장바구니</BaseButton>
+        <!-- 데이터 없을 때 -->
+        <div v-if="section.key === 'main' && itemList.length === 0" class="empty-state">
+          조회된 상품이 없습니다.
         </div>
       </div>
-
-      <!-- 데이터 없을 때 -->
-      <div v-if="itemList.length === 0" class="empty-state">
-        조회된 상품이 없습니다.
-      </div>
-    </div>
+    </template>
+    <div v-if="similarLoading" class="similar-loading">비슷한 상품을 찾는 중입니다...</div>
     <!-- 버튼 -->
     <div v-if="authLv > 1" class="btn-box">
       <BaseButton type="button" @click="moveToItemDetail" class="action-btn">
@@ -124,6 +130,19 @@ const sortOptions = ref<{ codeDetailNm: string; codeDetail: string }[]>([]);
 // 상품 목록
 const itemList = ref<Array<ItemType>>([]);
 
+// 비슷한 상품 목록(유사도 검색)
+const similarItemList = ref<Array<ItemType>>([]);
+const similarLoading = ref(false);
+let similarRequestId = 0;   // 늦게 도착한 이전 검색 결과를 무시하기 위한 요청 번호
+
+// 화면에 보여줄 목록 묶음(상품명 검색 결과 → 비슷한 상품)
+const itemSections = computed(() => [
+  { key: 'main', title: '', list: itemList.value },
+  ...(similarItemList.value.length > 0
+    ? [{ key: 'similar', title: '비슷한 상품', list: similarItemList.value }]
+    : []),
+]);
+
 //Toast
 const toastRef = ref();
 
@@ -169,14 +188,14 @@ const handleCategoryChange = (option: { codeDetailNm: string; codeDetail: string
 const getItemList = async () => {
     uiStore.showLoading('상품 목록을 조회 중입니다...');
 
-  try {
-    const payload = {
-      itemTypeCode: selectedCategory.value,
-      itemDtlTypeCode: selectedSubCategory.value,
-      itemSortCode: selectedSort.value,
-      itemNm: searchItemNm.value,
-    };
+  const payload = {
+    itemTypeCode: selectedCategory.value,
+    itemDtlTypeCode: selectedSubCategory.value,
+    itemSortCode: selectedSort.value,
+    itemNm: searchItemNm.value,
+  };
 
+  try {
     const response = await api.post<ApiResponse<ItemType[]>>('/item/getItemList', payload);
 
     // 실제 응답 형식에 맞게 추출
@@ -190,6 +209,33 @@ const getItemList = async () => {
     itemList.value = []; // 실패 시 목록 초기화
   } finally {
     uiStore.hideLoading();
+  }
+
+  // 상품명 검색 결과를 먼저 보여주고, 비슷한 상품은 이어서 조회한다
+  getSimilarItemList(payload);
+};
+
+// 비슷한 상품 조회(검색어가 있을 때만)
+const getSimilarItemList = async (payload: Record<string, string>) => {
+  const requestId = ++similarRequestId;
+  similarItemList.value = [];
+
+  if (!payload.itemNm?.trim()) {
+    similarLoading.value = false;
+    return;
+  }
+
+  similarLoading.value = true;
+  try {
+    const response = await api.post<ApiResponse<ItemType[]>>('/item/getSimilarItemList', payload);
+    if (requestId !== similarRequestId) return;   // 더 최근 검색이 있으면 무시
+    if (response.data?.RESULT === Constant.RESULT_SUCCESS) {
+      similarItemList.value = response.data.OUT_DATA || [];
+    }
+  } catch (error) {
+    console.error('비슷한 상품 조회 실패:', error);
+  } finally {
+    if (requestId === similarRequestId) similarLoading.value = false;
   }
 };
 
@@ -304,6 +350,28 @@ const moveToItemDetail = () => {
   gap: 0.5rem;
   /* grid-template-columns: repeat(auto-fill, minmax(5, 1fr)); */
   grid-template-columns: repeat(5, 1fr);
+}
+
+/* 비슷한 상품 제목 */
+.section-title {
+  margin: 1.5rem 0 0.25rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.section-desc {
+  margin-left: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: #64748b;
+}
+
+.similar-loading {
+  margin-top: 1rem;
+  text-align: center;
+  font-size: 0.85rem;
+  color: #64748b;
 }
 
 /* 개별 카드 */

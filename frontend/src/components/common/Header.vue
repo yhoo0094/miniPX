@@ -38,14 +38,14 @@
 import { ref, onMounted, onBeforeUnmount } from 'vue';
 import { useUserStore } from '@/stores/userStore';
 import home from '@/assets/img/home.png';
-import router from '@/router';
+import router, { HOME_PATH } from '@/router';
 import BaseButton from '@/components/common/BaseButton.vue'
 
 const userStore = useUserStore();
 
 //메인으로 이동
 const main = () => {
-  router.push('/main');
+  router.push(HOME_PATH);
 };
 
 //로그아웃

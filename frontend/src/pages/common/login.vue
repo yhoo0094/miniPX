@@ -24,7 +24,7 @@ import Cookies from 'js-cookie';
 import BaseInput from '@/components/common/BaseInput.vue';
 import BaseButton from '@/components/common/BaseButton.vue';
 import BaseCheckbox from '@/components/common/BaseCheckbox.vue';
-import router from '@/router';
+import router, { HOME_PATH } from '@/router';
 import api from '@/plugins/axios';
 import delivery_man from '@/assets/img/delivery_man.webp';
 import type { UserType } from '@/types/user/user.base.type';
@@ -92,7 +92,7 @@ const login = async () => {
         alert("비밀번호가 초기화되었습니다. \n비밀번호를 변경해주세요.");
         await router.replace('/info/pwchng');
       } else {
-        await router.replace('/main');
+        await router.replace(HOME_PATH);
       }
     } else {
       alert(response.data[Constant.OUT_RESULT_MSG]);

@@ -3,9 +3,17 @@ import type { RouteRecordRaw } from 'vue-router';
 import { checkAuth } from '@/api/auth';
 import { useUserStore } from '@/stores/userStore';
 
+// 첫 화면(상품 목록). 로그인 때 메뉴 데이터로 등록되는 경로다.
+export const HOME_PATH = '/market/itemList';
+
+// 첫 화면으로 이동. 메뉴가 아직 등록되지 않았으면(로그인 전) 로그인 화면으로 보낸다.
+const redirectToHome = () =>
+  router.getRoutes().some((route) => route.path === HOME_PATH) ? HOME_PATH : '/login';
+
 // 라우트 타입 명시
 const routes: RouteRecordRaw[] = [
-  { path: '/', redirect: '/main' },
+  { path: '/', redirect: redirectToHome },
+  { path: '/main', redirect: redirectToHome },   // 예전 주소(즐겨찾기 등) 호환
   {
     path: '/login',
     component: () => import('@/pages/common/login.vue'),
@@ -15,11 +23,6 @@ const routes: RouteRecordRaw[] = [
     name: 'DefaultLayout',
     component: () => import('@/layouts/DefaultLayout.vue'),
     children: [
-      {
-        path: 'main',
-        component: () => import('@/pages/market/itemList.vue'),
-        meta: { requiresAuth: true },
-      },
       {
         path: '/market/itemNew',
         component: () => import('@/pages/market/itemNew.vue'),

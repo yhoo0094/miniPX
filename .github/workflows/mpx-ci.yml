@@ -1,0 +1,149 @@
+name: MPX CI
+'on':
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'yhoo0094/miniPX' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 변경 범위 판정
+        id: plan
+        env:
+          BEFORE: ${{ github.event.before }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re, subprocess
+
+          def plan(paths):
+              if paths is None:
+                  return True, True, True
+              back = front = hold = False
+              for path in paths:
+                  p = path.lower()
+                  hold |= p.endswith(".sql") or "reindex" in p
+                  if p.startswith(("docs/", "산출물/")) or p in ("readme.md","agents.md","claude.md",".gitignore"):
+                      continue
+                  if p.startswith("tools/"):
+                      hold |= p.startswith("tools/migration/") or p.endswith(".sql")
+                      continue
+                  if p.startswith("backend/"):
+                      back = True
+                  elif p.startswith("frontend/"):
+                      front = True
+                  else:
+                      back = front = hold = True
+                  hold |= (p.endswith((".sql", ".pem", ".key", ".ppk", ".pfx", ".p12"))
+                           or any(x in p for x in ("/.env", "/application.", "/application-", "security",
+                                  "/db/", "migration", "reindex", "qdrant", "changelog", "secret",
+                                  "log4j", "/.mvn/", "/mvnw", "/pom.xml", "/package.json",
+                                  "/package-lock.json", "/.npmrc", "vite.config")))
+              return back, front, hold
+
+          base = os.environ.get("BEFORE", "")
+          paths = None
+          if (os.environ["GITHUB_EVENT_NAME"] == "push"
+              and re.fullmatch("[a-f0-9]{40}", base) and base != "0"*40
+              and subprocess.run(["git","merge-base","--is-ancestor",base,"HEAD"],
+                                 stderr=subprocess.DEVNULL).returncode == 0):
+              diff = subprocess.check_output(["git","diff","--no-renames","--name-only","-z",base,"HEAD","--"])
+              paths = [p.decode("utf-8","strict") for p in diff.split(b"\0") if p]
+          flags = plan(paths)
+          with open(os.environ["GITHUB_OUTPUT"],"a") as out, open(os.environ["GITHUB_STEP_SUMMARY"],"a") as note:
+              for key, state in zip(("backend","frontend","hold"), flags):
+                  line = key + "=" + str(state).lower()
+                  print(line, file=out)
+                  print("- " + line, file=note)
+          PY
+
+      - uses: actions/setup-java@v6.3.0
+        if: steps.plan.outputs.backend == 'true'
+        with:
+          distribution: temurin
+          java-version: '17'
+          overwrite-settings: false
+
+      - name: 백엔드 패키징 및 JAR 구조 검사
+        if: steps.plan.outputs.backend == 'true'
+        working-directory: backend/server
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash ./mvnw -B -ntp -Dmaven.test.skip=true package
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile, shutil, os
+          jar = Path("target/MPX-0.0.1-SNAPSHOT.jar")
+          if not jar.is_file() or jar.is_symlink():
+              raise SystemExit("JAR 경로 확인 필요")
+          with zipfile.ZipFile(jar) as z:
+              names = z.namelist()
+              if ("org/springframework/boot/loader/launch/JarLauncher.class" not in names
+                  or not any(n.startswith("BOOT-INF/classes/") and n.endswith(".class") for n in names)
+                  or not any(n.startswith("BOOT-INF/lib/") and n.endswith(".jar") for n in names)
+                  or any(n.lower().endswith((".pem",".key",".ppk",".p12",".pfx",".jks",".keystore"))
+                         or Path(n).name.lower().startswith(".env") for n in names)):
+                  raise SystemExit("JAR 구조 또는 제외 대상 확인 필요")
+          dest = Path(os.environ["RUNNER_TEMP"])/"mpx-backend"
+          dest.mkdir()
+          shutil.copyfile(jar, dest/"backend.jar")
+          PY
+
+      - uses: actions/setup-node@v7.2.0
+        if: steps.plan.outputs.frontend == 'true'
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - name: 프론트엔드 빌드 및 정적 파일 검사
+        if: steps.plan.outputs.frontend == 'true'
+        working-directory: frontend
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npm run build
+          python3 - <<'PY'
+          import os, shutil
+          from pathlib import Path
+          root = Path("dist")
+          if root.is_symlink() or not (root/"index.html").is_file() or not (root/"index.html").stat().st_size:
+              raise SystemExit("dist 진입 파일 확인 필요")
+          for p in root.rglob("*"):
+              if (p.is_symlink() or not (p.is_file() or p.is_dir()) or p.name.startswith(".")
+                  or p.suffix.lower() in (".map",".pem",".key",".ppk",".p12",".pfx",".jks",".sql",".keystore")):
+                  raise SystemExit("dist 제외 대상 확인 필요")
+          dest = Path(os.environ["RUNNER_TEMP"])/"mpx-frontend"
+          dest.mkdir()
+          shutil.copytree(root,dest/"dist")
+          PY
+
+      - uses: actions/upload-artifact@v7.0.2
+        if: steps.plan.outputs.backend == 'true'
+        with:
+          name: mpx-backend-hold-${{ steps.plan.outputs.hold }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/mpx-backend/backend.jar
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+      - uses: actions/upload-artifact@v7.0.2
+        if: steps.plan.outputs.frontend == 'true'
+        with:
+          name: mpx-frontend-hold-${{ steps.plan.outputs.hold }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/mpx-frontend/
+          if-no-files-found: error
+          retention-days: 7

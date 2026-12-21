@@ -1,7 +1,70 @@
+# 개인키 및 인증서
 *.ppk
 *.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.jceks
+*.crt
+*.cer
+*.der
+id_rsa
+id_ed25519
+id_ecdsa
+
+# AWS 로컬 설정과 발급 파일
+.aws/
+credentials.csv
+*_credentials.csv
+*accessKeys.csv
+
+# 로컬 환경 설정과 공개 템플릿
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+!.env.*.example
+!/frontend/.env
+!/frontend/.env.development
+!/frontend/.env.production
+/application-local.*
+/backend/server/application-local.*
+/backend/server/src/main/resources/application-local.*
+/backend/server/src/main/resources/application-*.local.properties
+/tools/migration/config.yaml
+/tools/migration/config.local.yaml
+
+# DB 덤프 및 백업 (일반 마이그레이션 SQL은 유지)
+*.dump
+*.bak
+*.backup
+*.sql.gz
+*.sql.zip
+*.dump.sql
+dump.sql
+dump_*.sql
+*_dump.sql
+backup_*.sql
+*_backup.sql
+/backups/
+/dumps/
+
+# Python 캐시와 로컬 도구
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+/tools/migration/.venv/
+/.idea/
+/.vscode/settings.json
+/.vscode/launch.json
+/.claude/settings.local.json
 ignore/*
-tools/migration/config.yaml
-/tools/migration/.venv
-tools/migration/config_example.yaml
-tools/migration/config_example.yaml
+
+# 런타임 업로드
+/uploads/
+/backend/server/uploads/
+/frontend/public/uploads/

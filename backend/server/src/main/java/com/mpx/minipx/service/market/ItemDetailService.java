@@ -92,6 +92,9 @@ public class ItemDetailService {
      */    
     @Transactional   // 색인(Qdrant)에 실패하면 상품 저장도 취소
     public Map<String, Object> upsertItem(Map<String, Object> inData, MultipartFile imageFile) {
+        if (!"N".equalsIgnoreCase(String.valueOf(inData.get("useYn")))) {
+            qdrantService.requireEmbeddingAllowed();
+        }
         Map<String, Object> result = new HashMap<>();
 
         // 1. 이미지 파일 저장 처리

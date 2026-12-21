@@ -80,6 +80,7 @@ public class ItemService {
      *        - OpenAI·Qdrant 오류가 나도 상품 목록 검색은 계속 쓸 수 있도록 빈 목록으로 성공 처리한다.
      */
     public Map<String, Object> getSimilarItemList(Map<String, Object> inData) {
+        qdrantService.requireEmbeddingAllowed();
     	Map<String, Object> result = new HashMap<String, Object>();
     	result.put(Constant.RESULT, Constant.RESULT_SUCCESS);
     	result.put(Constant.OUT_DATA, List.of());

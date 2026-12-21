@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 365" width="1500" height="365"><rect width="100%" height="100%" fill="#F1F6FA"/>
+<rect x="40" y="116" width="365" height="132" rx="24" fill="#142C46"/>
+<text x="222" y="196.08" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="44" font-weight="700" text-anchor="middle" fill="#FFFFFF">Mac 로컬</text>
+<path d="M405 182L477 182" stroke="#465C70" stroke-width="6"/>
+<path d="M477 98L477 268" stroke="#465C70" stroke-width="6"/>
+<path d="M477 98L548 98" stroke="#465C70" stroke-width="6"/>
+<rect x="545" y="40" width="321" height="116" rx="17" fill="#6F569B"/>
+<text x="705" y="110.48" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="39" font-weight="700" text-anchor="middle" fill="#FFFFFF">로컬 실패</text>
+<text x="1175" y="110.8" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="40" font-weight="700" text-anchor="middle" fill="#142C46">SSD · VM · 서비스 확인</text>
+<path d="M477 268L548 268" stroke="#465C70" stroke-width="6"/>
+<rect x="545" y="210" width="321" height="116" rx="17" fill="#087565"/>
+<text x="705" y="280.48" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="39" font-weight="700" text-anchor="middle" fill="#FFFFFF">로컬 정상</text>
+<text x="1175" y="280.8" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="40" font-weight="700" text-anchor="middle" fill="#142C46">터널 · DNS · 회선 확인</text></svg>

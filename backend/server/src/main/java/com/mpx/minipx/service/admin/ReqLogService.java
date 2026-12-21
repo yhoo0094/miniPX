@@ -1,5 +1,7 @@
 package com.mpx.minipx.service.admin;
 
+import org.springframework.core.env.Environment;
+import com.mpx.minipx.framework.config.OpenAIConfig;
 import lombok.RequiredArgsConstructor;
 
 import java.util.HashMap;
@@ -23,6 +25,7 @@ public class ReqLogService {
     private SqlSessionTemplate sqlSession;  	
 
     private final TbLogReqRepository tbLogReqRepository;
+    private final Environment environment;
 
     /**
      * @메소드명: getReqLogList
@@ -57,6 +60,9 @@ public class ReqLogService {
      * @설명: 요청 로그 저장
      */
     public void saveReqLog(ReqLog log) {
+        if (OpenAIConfig.isMacTest(environment)) {
+            return;
+        }
         try {
             TbLogReq e = new TbLogReq();
             e.setUserSeq(log.getUserSeq());

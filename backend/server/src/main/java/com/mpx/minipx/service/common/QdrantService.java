@@ -1,5 +1,6 @@
 package com.mpx.minipx.service.common;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -12,6 +13,10 @@ import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.core.env.Environment;
+
+import org.springframework.http.client.reactive.ReactorClientHttpConnector;
+import org.springframework.web.reactive.function.client.ClientRequest;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -22,6 +27,10 @@ import org.springframework.web.reactive.function.client.WebClient;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mpx.minipx.controller.common.BaseController;
 import com.mpx.minipx.framework.util.Constant;
+import com.mpx.minipx.framework.config.OpenAIConfig;
+import com.mpx.minipx.framework.exception.OpenAIBlockedException;
+
+import reactor.netty.http.client.HttpClient;
 
 @Service
 public class QdrantService {
@@ -36,20 +45,62 @@ public class QdrantService {
     private SqlSessionTemplate sqlSession;    
 
     public QdrantService(
-            WebClient.Builder builder,
+            Environment environment,
+            @Value("${qdrant.api-key:${QDRANT_API_KEY:}}") String qdrantApiKey,
             @Value("${qdrant.base-url}") String baseUrl,
-            @Value("${openai.api-key}") String apiKey,
-            ObjectMapper objectMapper,
-            @Value("${openai.embedding-model}") String model
+
+            ObjectMapper objectMapper
+
     ) {
-        this.webClient = builder.baseUrl(baseUrl).build();
-        this.embedWebClient = builder
+        boolean macTest = OpenAIConfig.isMacTest(environment);
+
+        if (macTest && qdrantApiKey.isBlank()) {
+            throw new IllegalStateException("시험 환경에는 Qdrant API 키가 필요합니다.");
+        }
+
+        WebClient.Builder qdrant = newClientBuilder().baseUrl(baseUrl);
+        if (!qdrantApiKey.isBlank()) {
+            // 키를 사용하는 경우 설정 주소와 실제 요청 목적지를 모두 검사한다.
+            if (!"http://qdrant:6333".equals(baseUrl) && !"http://qdrant:6333/".equals(baseUrl)) {
+                throw new IllegalStateException("허용되지 않은 Qdrant 인증 주소입니다.");
+            }
+            qdrant.filter((request, next) -> {
+                URI target = request.url();
+                if (!"http".equals(target.getScheme()) || !"qdrant:6333".equals(target.getRawAuthority())) {
+                    throw new IllegalStateException("허용되지 않은 Qdrant 요청 목적지입니다.");
+                }
+                return next.exchange(ClientRequest.from(request)
+                        .headers(headers -> headers.set("api-key", qdrantApiKey))
+                        .build());
+            });
+        }
+        this.webClient = qdrant.build();
+        this.objectMapper = objectMapper;
+        // 시험 환경에서는 OpenAI 설정을 읽거나 임베딩 클라이언트를 생성하지 않는다.
+        if (macTest) {
+            this.embedWebClient = null;
+            this.model = null;
+            return;
+        }
+        String apiKey = environment.resolveRequiredPlaceholders("${openai.api-key}");
+        this.embedWebClient = newClientBuilder()
                 .baseUrl("https://api.openai.com/v1")
                 .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
                 .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
                 .build();        
-        this.objectMapper = objectMapper;
-        this.model = model;
+
+        this.model = environment.resolveRequiredPlaceholders("${openai.embedding-model}");
+    }
+
+    public void requireEmbeddingAllowed() {
+        if (embedWebClient == null) {
+            throw new OpenAIBlockedException();
+        }
+    }
+
+    private static WebClient.Builder newClientBuilder() {
+        return WebClient.builder()
+                .clientConnector(new ReactorClientHttpConnector(HttpClient.create().followRedirect(false)));
     }
 
     /**
@@ -135,6 +186,7 @@ public class QdrantService {
      * @설명: Qdrant 상품정보 저장(임베딩)
      */
     public Map<String, Object> qdrantUpsertItem(Map<String, Object> inData) {
+        requireEmbeddingAllowed();
         Map<String, Object> result = new HashMap<>();
         //코드명 조회 떄문에 select 필요
         Map<String, Object> item = sqlSession.selectOne("com.mpx.minipx.mapper.QdrantMapper.qdrantSelectItem", inData);
@@ -166,6 +218,7 @@ public class QdrantService {
      * @설명: Qdrant 매뉴얼 정보 저장(임베딩)
      */
     public Map<String, Object> qdrantUpsertManual(Map<String, Object> inData) {
+        requireEmbeddingAllowed();
         Map<String, Object> result = new HashMap<>();
         
         //코드명 조회 떄문에 select 필요
@@ -197,6 +250,7 @@ public class QdrantService {
      * @설명: 모든 상품 정보를 Qdrant에 저장
      */    
     public Map<String, Object> upsertAllItem(Map<String, Object> inData) {
+        requireEmbeddingAllowed();
     	Map<String, Object> result = new HashMap<>();
     	
     	//기존 컬렉션 제거
@@ -272,6 +326,7 @@ public class QdrantService {
      * @설명: 모든 매뉴얼 정보를 Qdrant에 저장
      */
     public Map<String, Object> upsertAllManual(Map<String, Object> inData) {
+        requireEmbeddingAllowed();
     	Map<String, Object> result = new HashMap<>();
     	
     	//기존 컬렉션 제거
@@ -472,6 +527,7 @@ public class QdrantService {
      */
     @SuppressWarnings("unchecked")
     public float[] embed(String text) {
+        requireEmbeddingAllowed();
         Map<String, Object> body = Map.of(
                 "model", model,
                 "input", text

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 365" width="1500" height="365"><rect width="100%" height="100%" fill="#F1F6FA"/>
+<rect x="42" y="60" width="306" height="245" rx="24" fill="#FFFFFF"/>
+<rect x="42" y="60" width="306" height="13" rx="6" fill="#215F93"/>
+<rect x="152" y="103" width="86" height="70" rx="22" fill="#215F93"/>
+<text x="195" y="149.84" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="37" font-weight="700" text-anchor="middle" fill="#FFFFFF">01</text>
+<text x="195" y="247.08" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="44" font-weight="700" text-anchor="middle" fill="#142C46">전원</text>
+<path d="M359 180L397 180" stroke="#465C70" stroke-width="6"/>
+<path d="M382 165L397 180" stroke="#465C70" stroke-width="6"/>
+<path d="M382 195L397 180" stroke="#465C70" stroke-width="6"/>
+<rect x="412" y="60" width="306" height="245" rx="24" fill="#FFFFFF"/>
+<rect x="412" y="60" width="306" height="13" rx="6" fill="#326B91"/>
+<rect x="522" y="103" width="86" height="70" rx="22" fill="#326B91"/>
+<text x="565" y="149.84" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="37" font-weight="700" text-anchor="middle" fill="#FFFFFF">02</text>
+<text x="565" y="247.08" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="44" font-weight="700" text-anchor="middle" fill="#142C46">외장 식별</text>
+<path d="M729 180L767 180" stroke="#465C70" stroke-width="6"/>
+<path d="M752 165L767 180" stroke="#465C70" stroke-width="6"/>
+<path d="M752 195L767 180" stroke="#465C70" stroke-width="6"/>
+<rect x="782" y="60" width="306" height="245" rx="24" fill="#FFFFFF"/>
+<rect x="782" y="60" width="306" height="13" rx="6" fill="#6F569B"/>
+<rect x="892" y="103" width="86" height="70" rx="22" fill="#6F569B"/>
+<text x="935" y="149.84" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="37" font-weight="700" text-anchor="middle" fill="#FFFFFF">03</text>
+<text x="935" y="247.08" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="44" font-weight="700" text-anchor="middle" fill="#142C46">VM 상태</text>
+<path d="M1099 180L1137 180" stroke="#465C70" stroke-width="6"/>
+<path d="M1122 165L1137 180" stroke="#465C70" stroke-width="6"/>
+<path d="M1122 195L1137 180" stroke="#465C70" stroke-width="6"/>
+<rect x="1152" y="60" width="306" height="245" rx="24" fill="#FFFFFF"/>
+<rect x="1152" y="60" width="306" height="13" rx="6" fill="#087565"/>
+<rect x="1262" y="103" width="86" height="70" rx="22" fill="#087565"/>
+<text x="1305" y="149.84" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="37" font-weight="700" text-anchor="middle" fill="#FFFFFF">04</text>
+<text x="1305" y="247.08" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="44" font-weight="700" text-anchor="middle" fill="#142C46">복구 선택</text></svg>

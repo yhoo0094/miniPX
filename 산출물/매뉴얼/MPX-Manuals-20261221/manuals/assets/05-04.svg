@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 365" width="1500" height="365"><rect width="100%" height="100%" fill="#F1F6FA"/>
+<rect x="38" y="52" width="314" height="253" rx="21" fill="#215F93"/>
+<text x="195" y="133.36" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="48" font-weight="700" text-anchor="middle" fill="#FFFFFF">01</text>
+<path d="M163 173L227 173" stroke="#C7DEEF" stroke-width="6"/>
+<text x="195" y="245.44" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="42" font-weight="700" text-anchor="middle" fill="#FFFFFF">전원</text>
+<path d="M359 180L397 180" stroke="#465C70" stroke-width="6"/>
+<path d="M382 165L397 180" stroke="#465C70" stroke-width="6"/>
+<path d="M382 195L397 180" stroke="#465C70" stroke-width="6"/>
+<rect x="408" y="52" width="314" height="253" rx="21" fill="#326B91"/>
+<text x="565" y="133.36" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="48" font-weight="700" text-anchor="middle" fill="#FFFFFF">02</text>
+<path d="M533 173L597 173" stroke="#C7DEEF" stroke-width="6"/>
+<text x="565" y="245.44" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="42" font-weight="700" text-anchor="middle" fill="#FFFFFF">로그인</text>
+<path d="M729 180L767 180" stroke="#465C70" stroke-width="6"/>
+<path d="M752 165L767 180" stroke="#465C70" stroke-width="6"/>
+<path d="M752 195L767 180" stroke="#465C70" stroke-width="6"/>
+<rect x="778" y="52" width="314" height="253" rx="21" fill="#6F569B"/>
+<text x="935" y="133.36" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="48" font-weight="700" text-anchor="middle" fill="#FFFFFF">03</text>
+<path d="M903 173L967 173" stroke="#C7DEEF" stroke-width="6"/>
+<text x="935" y="245.44" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="42" font-weight="700" text-anchor="middle" fill="#FFFFFF">SSD</text>
+<path d="M1099 180L1137 180" stroke="#465C70" stroke-width="6"/>
+<path d="M1122 165L1137 180" stroke="#465C70" stroke-width="6"/>
+<path d="M1122 195L1137 180" stroke="#465C70" stroke-width="6"/>
+<rect x="1148" y="52" width="314" height="253" rx="21" fill="#087565"/>
+<text x="1305" y="133.36" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="48" font-weight="700" text-anchor="middle" fill="#FFFFFF">04</text>
+<path d="M1273 173L1337 173" stroke="#C7DEEF" stroke-width="6"/>
+<text x="1305" y="245.44" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="42" font-weight="700" text-anchor="middle" fill="#FFFFFF">기동 검사</text></svg>

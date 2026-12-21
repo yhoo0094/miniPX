@@ -71,6 +71,9 @@ public class ManualService {
      * @설명: 매뉴얼 등록/수정
      */    
     public Map<String, Object> upsertManual(Map<String, Object> inData) {
+        if (!"N".equalsIgnoreCase(String.valueOf(inData.get("useYn")))) {
+            qdrantService.requireEmbeddingAllowed();
+        }
         Map<String, Object> result = new HashMap<>();
 
         int affected = 0;

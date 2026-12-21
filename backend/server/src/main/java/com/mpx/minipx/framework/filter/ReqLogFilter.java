@@ -1,5 +1,7 @@
 package com.mpx.minipx.framework.filter;
 
+import org.springframework.core.env.Environment;
+import com.mpx.minipx.framework.config.OpenAIConfig;
 import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
@@ -31,6 +33,15 @@ public class ReqLogFilter extends OncePerRequestFilter {
 
     @Autowired
     private ReqLogService reqLogService;
+
+    @Autowired
+    private Environment environment;
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        // 요청 본문 수집과 finally의 저장 경로를 함께 건너뛴다.
+        return OpenAIConfig.isMacTest(environment);
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 365" width="1500" height="365"><rect width="100%" height="100%" fill="#F1F6FA"/>
+<rect x="47" y="122" width="280" height="132" rx="19" fill="#215F93"/>
+<text x="187" y="201.44" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="42" font-weight="700" text-anchor="middle" fill="#FFFFFF">Windows</text>
+<path d="M331 188L412 188" stroke="#465C70" stroke-width="6"/>
+<path d="M391 170L412 188" stroke="#465C70" stroke-width="6"/>
+<path d="M391 206L412 188" stroke="#465C70" stroke-width="6"/>
+<text x="374" y="80.2" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="35" font-weight="700" text-anchor="middle" fill="#465C70">23306</text>
+<rect x="422" y="122" width="280" height="132" rx="19" fill="#326B91"/>
+<text x="562" y="201.44" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="42" font-weight="700" text-anchor="middle" fill="#FFFFFF">PuTTY</text>
+<path d="M706 188L787 188" stroke="#465C70" stroke-width="6"/>
+<path d="M766 170L787 188" stroke="#465C70" stroke-width="6"/>
+<path d="M766 206L787 188" stroke="#465C70" stroke-width="6"/>
+<text x="749" y="80.2" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="35" font-weight="700" text-anchor="middle" fill="#465C70">SSH 22</text>
+<rect x="797" y="122" width="280" height="132" rx="19" fill="#6F569B"/>
+<text x="937" y="201.44" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="42" font-weight="700" text-anchor="middle" fill="#FFFFFF">Mac 중계</text>
+<path d="M1081 188L1162 188" stroke="#465C70" stroke-width="6"/>
+<path d="M1141 170L1162 188" stroke="#465C70" stroke-width="6"/>
+<path d="M1141 206L1162 188" stroke="#465C70" stroke-width="6"/>
+<text x="1124" y="80.2" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="35" font-weight="700" text-anchor="middle" fill="#465C70">13306 → 소켓</text>
+<rect x="1172" y="122" width="280" height="132" rx="19" fill="#087565"/>
+<text x="1312" y="201.44" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="42" font-weight="700" text-anchor="middle" fill="#FFFFFF">MySQL</text></svg>

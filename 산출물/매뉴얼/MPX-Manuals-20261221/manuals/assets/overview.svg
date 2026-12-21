@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 700"><rect width="1500" height="700" fill="#F0F5FA"/>
+<rect x="482" y="24" width="993" height="648" rx="26" fill="#DCE9F4"/>
+<text x="715" y="85.24" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="32" font-weight="700" text-anchor="middle" fill="#142C46">Mac mini     /     Colima</text>
+<rect x="35" y="121" width="385" height="130" rx="18" fill="#142C46"/>
+<text x="227" y="174.48" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="39" font-weight="700" text-anchor="middle" fill="#FFFFFF">와싸다.com</text>
+<text x="227" y="223.6" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="30" font-weight="400" text-anchor="middle" fill="#FFFFFF">공개 HTTPS   /   443</text>
+<rect x="35" y="302" width="385" height="130" rx="18" fill="#146488"/>
+<text x="227" y="355.48" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="39" font-weight="700" text-anchor="middle" fill="#FFFFFF">Cloudflare</text>
+<text x="227" y="404.6" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="30" font-weight="400" text-anchor="middle" fill="#FFFFFF">DNS 및 프록시</text>
+<path d="M227 251L227 300" stroke="#465C70" stroke-width="6"/>
+<path d="M227 300L240 284" stroke="#465C70" stroke-width="6"/>
+<path d="M227 300L214 284" stroke="#465C70" stroke-width="6"/>
+<path d="M420 368L530 368" stroke="#465C70" stroke-width="6"/>
+<path d="M530 368L514 381" stroke="#465C70" stroke-width="6"/>
+<path d="M530 368L514 355" stroke="#465C70" stroke-width="6"/>
+<rect x="535" y="302" width="348" height="130" rx="18" fill="#146488"/>
+<text x="709" y="355.48" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="39" font-weight="700" text-anchor="middle" fill="#FFFFFF">터널 연결기</text>
+<text x="709" y="404.6" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="30" font-weight="400" text-anchor="middle" fill="#FFFFFF">cloudflared</text>
+<path d="M706 302L706 186" stroke="#465C70" stroke-width="6"/>
+<path d="M706 186L993 186" stroke="#465C70" stroke-width="6"/>
+<path d="M993 186L977 199" stroke="#465C70" stroke-width="6"/>
+<path d="M993 186L977 173" stroke="#465C70" stroke-width="6"/>
+<rect x="996" y="302" width="435" height="130" rx="18" fill="#0C756A"/>
+<text x="1213" y="355.48" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="39" font-weight="700" text-anchor="middle" fill="#FFFFFF">Spring Boot</text>
+<text x="1213" y="404.6" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="30" font-weight="400" text-anchor="middle" fill="#FFFFFF">backend   /   8080</text>
+<rect x="996" y="121" width="435" height="130" rx="18" fill="#215F93"/>
+<text x="1213" y="174.48" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="39" font-weight="700" text-anchor="middle" fill="#FFFFFF">Nginx + Vue</text>
+<text x="1213" y="223.6" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="30" font-weight="400" text-anchor="middle" fill="#FFFFFF">mpx-web   /   8081</text>
+<path d="M1213 251L1213 300" stroke="#465C70" stroke-width="6"/>
+<path d="M1213 300L1226 284" stroke="#465C70" stroke-width="6"/>
+<path d="M1213 300L1200 284" stroke="#465C70" stroke-width="6"/>
+<path d="M1213 432L1213 481" stroke="#465C70" stroke-width="6"/>
+<path d="M675 481L1289 481" stroke="#465C70" stroke-width="6"/>
+<path d="M675 481L675 515" stroke="#465C70" stroke-width="6"/>
+<path d="M675 515L688 499" stroke="#465C70" stroke-width="6"/>
+<path d="M675 515L662 499" stroke="#465C70" stroke-width="6"/>
+<rect x="535" y="519" width="280" height="123" rx="18" fill="#6B5197"/>
+<text x="675" y="572.48" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="39" font-weight="700" text-anchor="middle" fill="#FFFFFF">MySQL</text>
+<text x="675" y="621.6" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="30" font-weight="400" text-anchor="middle" fill="#FFFFFF">3306</text>
+<path d="M982 481L982 515" stroke="#465C70" stroke-width="6"/>
+<path d="M982 515L995 499" stroke="#465C70" stroke-width="6"/>
+<path d="M982 515L969 499" stroke="#465C70" stroke-width="6"/>
+<rect x="842" y="519" width="280" height="123" rx="18" fill="#6B5197"/>
+<text x="982" y="572.48" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="39" font-weight="700" text-anchor="middle" fill="#FFFFFF">Redis</text>
+<text x="982" y="621.6" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="30" font-weight="400" text-anchor="middle" fill="#FFFFFF">6379</text>
+<path d="M1289 481L1289 515" stroke="#465C70" stroke-width="6"/>
+<path d="M1289 515L1302 499" stroke="#465C70" stroke-width="6"/>
+<path d="M1289 515L1276 499" stroke="#465C70" stroke-width="6"/>
+<rect x="1149" y="519" width="280" height="123" rx="18" fill="#6B5197"/>
+<text x="1289" y="572.48" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="39" font-weight="700" text-anchor="middle" fill="#FFFFFF">Qdrant</text>
+<text x="1289" y="621.6" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="30" font-weight="400" text-anchor="middle" fill="#FFFFFF">6333</text>
+<text x="228" y="551.8" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="40" font-weight="700" text-anchor="middle" fill="#142C46">Mac 내장 백업</text>
+<text x="228" y="605.92" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="31" font-weight="400" text-anchor="middle" fill="#465C70">운영 데이터와 분리 보관</text></svg>

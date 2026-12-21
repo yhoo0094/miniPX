@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 365" width="1500" height="365"><rect width="100%" height="100%" fill="#F1F6FA"/>
+<rect x="46" y="18" width="1408" height="330" rx="15" fill="#FFFFFF"/>
+<rect x="46" y="18" width="1408" height="74" rx="13" fill="#142C46"/>
+<text x="430" y="66.84" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="37" font-weight="700" text-anchor="middle" fill="#FFFFFF">Mac   /   scripts</text>
+<text x="1280" y="65.24" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="32" font-weight="700" text-anchor="middle" fill="#FFFFFF">입력 예시</text>
+<text x="249" y="150.84" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="37" font-weight="700" text-anchor="middle" fill="#465C70">실행 위치</text>
+<rect x="443" y="106" width="968" height="66" rx="9" fill="#E7F2F9"/>
+<text x="920" y="150.84" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="37" font-weight="700" text-anchor="middle" fill="#142C46">mpx/scripts</text>
+<text x="249" y="231.84" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="37" font-weight="700" text-anchor="middle" fill="#465C70">명령</text>
+<rect x="443" y="187" width="968" height="66" rx="9" fill="#E7F2F9"/>
+<text x="920" y="231.84" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="37" font-weight="700" text-anchor="middle" fill="#142C46">./Start-MpxProduction.command --start</text>
+<text x="249" y="312.84" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="37" font-weight="700" text-anchor="middle" fill="#465C70">기대 결과</text>
+<rect x="443" y="268" width="968" height="66" rx="9" fill="#E7F2F9"/>
+<text x="920" y="312.84" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="37" font-weight="700" text-anchor="middle" fill="#142C46">기존 운영 서비스와 터널 준비 확인 PASS</text></svg>

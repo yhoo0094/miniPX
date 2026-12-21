@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mpx.minipx.controller.common.BaseController;
 import com.mpx.minipx.dto.common.AiAnswerResult;
 import com.openai.client.OpenAIClient;
+import com.mpx.minipx.framework.exception.OpenAIBlockedException;
 import com.openai.models.ChatModel;
 import com.openai.models.responses.*;
 
@@ -24,7 +25,7 @@ public class OpenAIService {
 
     protected static final Log log = LogFactory.getLog(BaseController.class);
 
-    private final OpenAIClient openAIClient;
+    private final Optional<OpenAIClient> client;
     private final QdrantService qdrantService;
 
     @Autowired
@@ -32,9 +33,9 @@ public class OpenAIService {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    public OpenAIService(OpenAIClient openAIClient,
+    public OpenAIService(Optional<OpenAIClient> client,
                          QdrantService qdrantService) {
-        this.openAIClient = openAIClient;
+        this.client = client;
         this.qdrantService = qdrantService;
     }
 
@@ -42,6 +43,7 @@ public class OpenAIService {
        Entry Point
        ================================ */
     public AiAnswerResult getAiAnswer(Map<String, Object> inData) {
+        OpenAIClient openAIClient = client.orElseThrow(OpenAIBlockedException::new);
     	AiAnswerResult aiAnswerResult = new AiAnswerResult();
     	
     	//파라미터 선언

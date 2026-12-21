@@ -1,5 +1,9 @@
 package com.mpx.minipx.framework.security;
 
+import org.springframework.core.env.Environment;
+import com.mpx.minipx.framework.config.OpenAIConfig;
+import org.springframework.web.filter.CorsFilter;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 
 import org.springframework.context.annotation.Bean;
@@ -27,7 +31,12 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, Environment environment,
+            ObjectMapper objectMapper) throws Exception {
+        if (OpenAIConfig.isMacTest(environment)) {
+            // CORS 사전 요청을 처리한 뒤 인증, 로그아웃, 컨트롤러 실행 전에 차단한다.
+            http.addFilterAfter(new TestReadOnlyFilter(objectMapper), CorsFilter.class);
+        }
         http
         	.cors(cors -> cors.configurationSource(corsConfigurationSource())) 
             .csrf(csrf -> csrf.disable())

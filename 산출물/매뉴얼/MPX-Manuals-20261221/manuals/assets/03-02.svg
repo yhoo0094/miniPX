@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 365" width="1500" height="365"><rect width="100%" height="100%" fill="#F1F6FA"/>
+<rect x="30" y="20" width="1440" height="325" rx="21" fill="#215F93"/>
+<text x="750" y="85.08" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="44" font-weight="700" text-anchor="middle" fill="#FFFFFF">Mac mini   /   M4  ·  24 GB</text>
+<rect x="105" y="120" width="1290" height="225" rx="21" fill="#326B91"/>
+<text x="750" y="185.08" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="44" font-weight="700" text-anchor="middle" fill="#FFFFFF">Colima   /   Linux ARM64  ·  6 CPU  ·  12 GiB</text>
+<rect x="180" y="220" width="1140" height="125" rx="21" fill="#6F569B"/>
+<text x="750" y="285.08" font-family="Apple SD Gothic Neo,Malgun Gothic,sans-serif" font-size="44" font-weight="700" text-anchor="middle" fill="#FFFFFF">Docker   /   앱 2개   +   데이터 3개   +   연결기 1개</text></svg>

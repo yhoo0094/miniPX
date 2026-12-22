@@ -77,6 +77,66 @@
         <label class="label">상품설명</label>
         <div class="field-wrap">
           <BaseTextarea v-model="itemDetail.rmrk" :height="'10rem'" :readonly="mode === 'view'" :maxlength="1000" />
+          <div v-if="authLv > 1 && mode === 'modify'" class="ai-draft" @paste="handleReferencePaste">
+            <p class="ai-draft-guide">
+              참고 자료(선택): 성분표가 보이는 이미지나 글을 넣으면 웹 검색 대신 그 내용으로 씁니다. 이미지는 아래 칸에 붙여넣기(Ctrl+V)해도 됩니다.
+            </p>
+            <BaseTextarea v-model="referenceText" height="5rem" :maxlength="5000" placeholder="참고할 글을 입력하거나 이미지를 붙여넣으세요." />
+            <ul v-if="referenceImages.length > 0" class="reference-images">
+              <li v-for="(image, index) in referenceImages" :key="image.url">
+                <img :src="image.url" :alt="`참고 이미지 ${index + 1}`" />
+                <button type="button" :aria-label="`참고 이미지 ${index + 1} 삭제`" @click="removeReferenceImage(index)">×</button>
+                <span v-if="image.isSmall" class="ai-draft-warning">작은 이미지</span>
+              </li>
+            </ul>
+            <p v-if="referenceImages.some(image => image.isSmall)" class="ai-draft-warning">
+              이미지가 작아 글자를 읽지 못할 수 있습니다. 원본 크기의 이미지를 넣어주세요.
+            </p>
+            <div class="ai-draft-buttons">
+              <BaseButton type="button" size="sm" variant="secondary" @click="referenceInputRef?.click()">
+                이미지 추가
+              </BaseButton>
+              <BaseButton type="button" size="sm" variant="secondary" @click="generateDescription">
+                AI로 설명 작성
+              </BaseButton>
+              <span class="ai-draft-guide">
+                {{ hasReference ? '참고 자료로' : '웹에서 찾은 정보로' }} 초안을 씁니다. 내용을 확인한 뒤 저장해주세요.
+              </span>
+            </div>
+            <input ref="referenceInputRef" type="file" accept="image/*" multiple class="file-input-hidden" @change="handleReferenceSelect" />
+
+            <div v-if="draft" class="ai-draft-result">
+              <p v-if="draft.otherProduct" class="ai-draft-warning">
+                참고 자료가 다른 상품의 것으로 보입니다. 상품명을 꼭 확인해주세요.
+              </p>
+              <p v-if="draft.missing.length > 0" class="ai-draft-warning">
+                정보를 찾을 수 없는 항목: {{ draft.missing.join(', ') }}
+              </p>
+              <div v-if="canSearchMissing" class="ai-draft-buttons">
+                <BaseButton type="button" size="sm" variant="secondary" @click="searchMissing">
+                  부족한 항목 웹에서 찾기
+                </BaseButton>
+                <span class="ai-draft-guide">
+                  {{ draft.rmrk ? '지금 설명은 그대로 두고, 찾은 항목만 뒤에 붙입니다.' : '지금 설명을 웹에서 찾은 내용으로 바꿉니다.' }}
+                </span>
+              </div>
+              <p v-if="draft.filled.length > 0" class="ai-draft-warning">
+                웹에서 채운 항목: {{ draft.filled.join(', ') }} (아래 출처를 열어 같은 상품인지 확인해주세요)
+              </p>
+              <template v-if="draft.sources.length > 0">
+                <p>참고한 출처 (저장되지 않습니다)</p>
+                <ul>
+                  <li v-for="url in draft.sources" :key="url">
+                    <a :href="url" target="_blank" rel="noopener noreferrer">{{ url }}</a>
+                  </li>
+                </ul>
+              </template>
+              <template v-if="draft.readText">
+                <p>AI가 이미지에서 읽은 글자 (저장되지 않습니다. 원본과 비교해주세요)</p>
+                <pre class="ai-draft-read-text">{{ draft.readText }}</pre>
+              </template>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -108,6 +168,7 @@ import { ref, onMounted, computed, watch  } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useUserStore } from '@/stores/userStore';
 import api from '@/plugins/axios';
+import { convertToJpeg } from '@/utils/imageConvert';
 import BaseInput from '@/components/common/BaseInput.vue';
 import BaseTextarea from '@/components/common/BaseTextarea.vue';
 import BaseButton from '@/components/common/BaseButton.vue';
@@ -118,6 +179,7 @@ import Constant from '@/constants/constant';
 import { useUiStore } from '@/stores/uiStore';
 import plusImage from '@/assets/img/upload_icon.png';
 import type { ItemDetail } from '@/types/item/item.detail.type';
+import type { ApiResponse } from '@/types/api/response';
 import { getCodeList } from '@/api/code';
 
 const route = useRoute();
@@ -157,6 +219,26 @@ const sumPrice = computed(() => {
   const { price, unit, cnt } = itemDetail.value;
   return Number(price) * unit * cnt || 0;
 });
+
+// AI 설명 초안
+interface DescriptionDraft {
+  rmrk: string;
+  sources: string[];
+  missing: string[];   // 정보를 찾지 못한 항목
+  filled: string[];   // 참고 자료에 없어 웹에서 채운 항목
+  readText: string;   // 참고 이미지에서 읽은 글자
+  otherProduct: boolean;   // 참고 자료가 다른 상품의 것으로 보이는지
+}
+const draft = ref<DescriptionDraft | null>(null);
+// 웹 검색으로 쓴 초안(출처가 있는 초안)은 이미 웹에서 찾아본 것이므로 다시 찾지 않는다
+const canSearchMissing = computed(() => !!draft.value && draft.value.missing.length > 0 && draft.value.sources.length === 0);
+
+// AI 설명 참고 자료(초안을 쓸 때만 보내고 저장하지 않는다)
+const MAX_REFERENCE_IMAGES = 3;
+const referenceInputRef = ref<HTMLInputElement | null>(null);
+const referenceText = ref('');
+const referenceImages = ref<{ blob: Blob; url: string; isSmall: boolean }[]>([]);
+const hasReference = computed(() => !!referenceText.value.trim() || referenceImages.value.length > 0);
 
 // 이미지
 const fileInputRef = ref<HTMLInputElement | null>(null);
@@ -305,6 +387,132 @@ const requestOrder = async () => {
   }
 };
 
+// 참고 이미지 추가. AI가 받지 않는 형식(AVIF 등)이 있어 JPEG로 바꿔 담는다
+const addReferenceImages = async (files: File[]) => {
+  for (const file of files) {
+    if (referenceImages.value.length >= MAX_REFERENCE_IMAGES) {
+      toastRef.value?.showToast(`참고 이미지는 ${MAX_REFERENCE_IMAGES}장까지 넣을 수 있습니다.`);
+      return;
+    }
+    try {
+      const { blob, width, height } = await convertToJpeg(file);
+      referenceImages.value.push({ blob, url: URL.createObjectURL(blob), isSmall: Math.max(width, height) < 600 });
+    } catch (error) {
+      console.error(error);
+      toastRef.value?.showToast('이미지를 읽을 수 없습니다. 다른 파일을 사용해주세요.');
+    }
+  }
+};
+
+// 참고 이미지 파일 선택
+const handleReferenceSelect = async (event: Event) => {
+  const target = event.target as HTMLInputElement;
+  const files = Array.from(target.files ?? []);
+  target.value = '';   // 삭제한 파일을 다시 선택할 수 있게 한다
+  await addReferenceImages(files);
+};
+
+// 참고 이미지 붙여넣기
+const handleReferencePaste = async (event: ClipboardEvent) => {
+  const files = Array.from(event.clipboardData?.files ?? []).filter(file => file.type.startsWith('image/'));
+  if (files.length === 0) return;   // 글은 입력칸에 그대로 붙여넣는다
+  event.preventDefault();
+  await addReferenceImages(files);
+};
+
+// 참고 이미지 삭제
+const removeReferenceImage = (index: number) => {
+  const [removed] = referenceImages.value.splice(index, 1);
+  URL.revokeObjectURL(removed.url);
+};
+
+// 초안과 참고 자료 비우기
+const clearDraft = () => {
+  draft.value = null;
+  referenceText.value = '';
+  referenceImages.value.forEach(image => URL.revokeObjectURL(image.url));
+  referenceImages.value = [];
+};
+
+// AI 설명 요청에 공통으로 보내는 상품 정보
+const createDraftForm = () => {
+  const { itemNm, itemTypeCode, itemDtlTypeCode } = itemDetail.value;
+  const formData = new FormData();
+  formData.append('itemNm', itemNm);
+  formData.append('itemTypeCodeNm', categoryOptions.value.find(code => code.codeDetail === itemTypeCode)?.codeDetailNm ?? '');
+  formData.append('itemDtlTypeCodeNm', subCategoryOptionsAll.value.find(code => code.codeDetail === itemDtlTypeCode)?.codeDetailNm ?? '');
+  return formData;
+};
+
+// 참고 자료에 없는 항목만 웹에서 찾아 지금 설명 뒤에 붙인다
+const searchMissing = async () => {
+  if (!draft.value) return;
+  try {
+    uiStore.showLoading('부족한 항목을 웹에서 찾는 중입니다. 최대 1분 정도 걸릴 수 있습니다...');
+
+    const formData = createDraftForm();
+    formData.append('sections', draft.value.missing.join(','));
+    // 참고 자료를 읽지 못해 초안이 없으면 이전 설명에 붙이지 않고 새로 쓴다
+    formData.append('rmrk', draft.value.rmrk ? itemDetail.value.rmrk ?? '' : '');
+    formData.append('readText', draft.value.readText);
+
+    const response = await api.post<ApiResponse<DescriptionDraft>>('/itemDetail/generateDescription', formData);
+
+    if (response.data?.RESULT === Constant.RESULT_SUCCESS) {
+      const { rmrk, sources, missing, filled } = response.data.OUT_DATA;
+      itemDetail.value.rmrk = rmrk;
+      draft.value = { ...draft.value, sources, missing, filled };
+      toastRef.value?.showToast('웹에서 찾은 내용을 넣었습니다. 출처를 확인한 뒤 저장해주세요.');
+    } else {
+      toastRef.value?.showToast(response.data?.OUT_RESULT_MSG || '부족한 항목을 찾지 못했습니다.');
+    }
+  } catch (error) {
+    console.error(error);
+    toastRef.value?.showToast('부족한 항목을 찾는 중 오류가 발생했습니다.');
+  } finally {
+    uiStore.hideLoading();
+  }
+};
+
+// AI로 설명 작성(참고 자료가 없으면 웹 검색). 입력칸만 채우고 저장은 하지 않는다
+const generateDescription = async () => {
+  if (!itemDetail.value.itemNm?.trim()) {
+    toastRef.value?.showToast('상품명을 먼저 입력해주세요.');
+    return;
+  }
+  if (itemDetail.value.rmrk?.trim() && !confirm('지금 입력된 상품설명을 AI 초안으로 바꾸시겠습니까?')) {
+    return;
+  }
+
+  draft.value = null;
+  try {
+    uiStore.showLoading(`${hasReference.value ? '참고 자료를 읽고' : '웹에서 상품 정보를 찾아'} 설명을 작성 중입니다. 최대 1분 정도 걸릴 수 있습니다...`);
+
+    const formData = createDraftForm();
+    formData.append('referenceText', referenceText.value);
+    referenceImages.value.forEach((image, index) => formData.append('referenceImages', image.blob, `reference${index + 1}.jpg`));
+
+    const response = await api.post<ApiResponse<DescriptionDraft>>('/itemDetail/generateDescription', formData);
+
+    if (response.data?.RESULT === Constant.RESULT_SUCCESS) {
+      draft.value = response.data.OUT_DATA;
+      if (draft.value.rmrk) {
+        itemDetail.value.rmrk = draft.value.rmrk;
+        toastRef.value?.showToast('초안을 작성했습니다. 내용을 확인한 뒤 저장해주세요.');
+      } else {
+        toastRef.value?.showToast('참고 자료에서 상품 정보를 읽지 못했습니다. 더 또렷한 자료를 넣거나 웹에서 찾아주세요.');
+      }
+    } else {
+      toastRef.value?.showToast(response.data?.OUT_RESULT_MSG || 'AI 설명 작성에 실패했습니다.');
+    }
+  } catch (error) {
+    console.error(error);
+    toastRef.value?.showToast('AI 설명 작성 중 오류가 발생했습니다.');
+  } finally {
+    uiStore.hideLoading();
+  }
+};
+
 // 저장
 const upsertItem = async () => {
   if (!validateForm()) return;
@@ -374,6 +582,7 @@ const changeToModify = () => {
 // 취소 버튼 클릭
 const changeToView = () => {
   mode.value = 'view';
+  clearDraft();
 };
 
 //개수 증가
@@ -447,6 +656,97 @@ onMounted(() => {
 .field-wrap {
   flex: 1;
   font-size: 0.9rem;
+}
+
+.ai-draft {
+  margin-top: 0.5rem;
+}
+
+.ai-draft-guide {
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.ai-draft-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.reference-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.reference-images li {
+  position: relative;
+  width: 80px;
+}
+
+.reference-images img {
+  display: block;
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+}
+
+.reference-images button {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.7);
+  color: #fff;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ai-draft-read-text {
+  max-height: 12rem;
+  margin: 0.25rem 0 0;
+  padding: 0.5rem;
+  overflow-y: auto;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+  font-family: inherit;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.ai-draft-result {
+  margin-top: 0.5rem;
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.ai-draft-warning {
+  font-size: 0.8rem;
+  color: #dc2626;
+}
+
+.ai-draft-result ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.ai-draft-result a {
+  color: #2563eb;
+  word-break: break-all;
 }
 
 .field-wrap.small {

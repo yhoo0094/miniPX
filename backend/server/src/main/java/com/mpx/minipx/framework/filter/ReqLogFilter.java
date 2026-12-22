@@ -109,6 +109,8 @@ public class ReqLogFilter extends OncePerRequestFilter {
             sb.append(e.getKey()).append("=");
             String[] v = e.getValue();
             if (v == null) sb.append("null");
+            // AI 설명 작성에 넣은 참고 자료는 저장하지 않기로 했으므로 글자 수만 남긴다
+            else if ("referenceText".equals(e.getKey()) || "readText".equals(e.getKey())) sb.append("<").append(v[0].length()).append("자 생략>");
             else if (v.length == 1) sb.append(v[0]);
             else sb.append(java.util.Arrays.toString(v));
         }

@@ -7,6 +7,7 @@ import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -14,7 +15,8 @@ import com.mpx.minipx.controller.common.BaseController;
 import com.mpx.minipx.dto.common.AiAnswerResult;
 import com.openai.client.OpenAIClient;
 import com.mpx.minipx.framework.exception.OpenAIBlockedException;
-import com.openai.models.ChatModel;
+import com.openai.models.Reasoning;
+import com.openai.models.ReasoningEffort;
 import com.openai.models.responses.*;
 
 /**
@@ -27,6 +29,7 @@ public class OpenAIService {
 
     private final Optional<OpenAIClient> client;
     private final QdrantService qdrantService;
+    private final String chatModel;
 
     @Autowired
     private SqlSessionTemplate sqlSession;
@@ -34,9 +37,11 @@ public class OpenAIService {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public OpenAIService(Optional<OpenAIClient> client,
-                         QdrantService qdrantService) {
+                         QdrantService qdrantService,
+                         @Value("${openai.chat-model}") String chatModel) {
         this.client = client;
         this.qdrantService = qdrantService;
+        this.chatModel = chatModel;
     }
 
     /* ================================
@@ -104,14 +109,14 @@ public class OpenAIService {
 			- 상품 관련 질문이면 기본적으로 AiGetItemList를 먼저 호출한다.
 			- 파라미터 구성 규칙
         		* itemSeq가 명확하면 itemSeq로 조회를 최우선한다.
-				* 상품명이 일부라도 주어지면 itemNm으로 조회한다.
+				* 상품명이 일부라도 주어지면 itemNm으로 조회한다. “라면”, “샴푸” 같은 상품 종류도 itemNm에 한 단어로 넣는다.
 				* 사용자가 “식품/화장품/기타”를 명시하면 itemType을 넣고, 없으면 생략한다.
 				* 품절 상품을 굳이 포함해달라는 요청이 명시적으로 있지 않으면 excludeSoldOut=true를 유지한다.
 				* “싼 순/비싼 순/최신순” 같은 요구가 있으면 sort에 매핑한다.
 				* 기본 limit는 과도하게 크지 않게(예: 10~30) 잡고, 필요 시 offset으로 추가 조회한다.
 			3) 0건 처리(강제 규칙): AiGetItemList 결과가 0건이면 즉시 AiGetDetailItemList 호출
 			- AiGetItemList 결과가 0건이면 설명 없이 곧바로 AiGetDetailItemList를 호출한다.
-        		* userQuery에는 사용자의 원문 질문을 그대로 넣는다.
+        		* userQuery에는 찾는 상품의 종류와 특징만 핵심 단어로 넣는다. 개수, 가격 순서, 부탁하는 말은 뺀다(예: “매운 라면”).
         		* 사용자가 itemType을 명시했으면 함께 넣고, 아니면 생략한다.
 			4) 상품 검색 2차/보강: 필요한 경우 추가 툴 호출(여러 번 왕복 가능)
 			- 다음 상황이면 추가 호출로 보강한다.
@@ -154,7 +159,7 @@ public class OpenAIService {
             2) AiGetDetailItemList
                - 용도: 자세한 설명이 포함된 상품 목록 조회
                - 파라미터:
-            	 * userQuery: 문의내용
+            	 * userQuery: 찾는 상품의 종류와 특징(핵심 단어)
             	 * itemType (optional): 상품 분류("식품" | "화장품" | "기타")
                - 리턴: 상품일련번호/상품명/낱개가격/판매단위/가격/상품분류/상품상세분류/품절여부/판매량/등록일/상품상세정보      
 
@@ -167,12 +172,13 @@ public class OpenAIService {
 
         ResponseCreateParams.Builder builder =
             ResponseCreateParams.builder()
-                .model(ChatModel.GPT_4_1_MINI)
+                .model(chatModel)
                 .instructions(instructions)
                 .addTool(AiGetItemList.class)
                 .addTool(AiGetDetailItemList.class)
                 .addTool(AiGetManualList.class)
-                .maxOutputTokens(1024);
+                .reasoning(Reasoning.builder().effort(ReasoningEffort.LOW).build())
+                .maxOutputTokens(4096);   // 추론에 쓰는 토큰 포함
 
         final int MAX_ROUNDS = 5;
 
@@ -187,6 +193,12 @@ public class OpenAIService {
                 List<ResponseFunctionToolCall> toolCalls = new ArrayList<>();
 
                 for (var item : response.output()) {
+
+                    // 추론 항목은 함께 나온 툴 호출과 같이 돌려보내야 다음 요청에서 추론이 이어진다
+                    if (item.isReasoning()) {
+                        inputs.add(ResponseInputItem.ofReasoning(item.asReasoning()));
+                        continue;
+                    }
 
                     if (item.isFunctionCall()) {
                         hasToolCall = true;
@@ -206,7 +218,7 @@ public class OpenAIService {
 
                     if (item.message().isPresent()) {
                         ResponseOutputMessage msg = item.message().get();
-                        inputs.add(convertOutputMessageToInput(msg));
+                        inputs.add(ResponseInputItem.ofResponseOutputMessage(msg));
 
                         String txt = extractTextFromMessage(msg);
                         if (txt != null) {
@@ -349,7 +361,7 @@ public class OpenAIService {
         Map<String,Object> p = new HashMap<>();
         p.put("loginUserSeq", loginUserSeq);
         p.put("title", summarizeTitle(firstInput));
-        p.put("llmModel", "gpt-4.1-mini");
+        p.put("llmModel", chatModel);
         p.put("fstRegSeq", 0);
         p.put("lstUpdSeq", 0);
 
@@ -535,6 +547,13 @@ public class OpenAIService {
                 case "AiGetItemList": {
                     AiGetItemList args = functionCall.arguments(AiGetItemList.class);
                     List<Map<String, Object>> list = sqlSession.selectList("com.mpx.minipx.mapper.AiMapper.aiGetItemList", args);
+
+                    // AI가 분류를 잘못 고를 수 있으므로(예: 샴푸는 화장품이 아니라 기타) 0건이면 분류를 빼고 다시 찾는다
+                    if (list.isEmpty() && args.itemType() != null && !args.itemType().isBlank()) {
+                        AiGetItemList withoutType = new AiGetItemList(args.itemSeq(), args.itemNm(), null,
+                            args.sort(), args.excludeSoldOut(), args.limit(), args.offset());
+                        list = sqlSession.selectList("com.mpx.minipx.mapper.AiMapper.aiGetItemList", withoutType);
+                    }
                     return list;
                 }
                 case "AiGetDetailItemList": {
@@ -651,26 +670,8 @@ public class OpenAIService {
         }
     }
     
-    // ==========================================================
-    //       ResponseOutputMessage → ResponseInputItem.Message 변환
-    // ==========================================================
-    private ResponseInputItem convertOutputMessageToInput(ResponseOutputMessage outputMsg) {
-
-        ResponseInputItem.Message.Builder msgBuilder =
-            ResponseInputItem.Message.builder()
-                .role(outputMsg._role());
-
-        outputMsg.content().forEach(c ->
-            c.outputText().ifPresent(txt ->
-                msgBuilder.addInputTextContent(txt.text())
-            )
-        );
-
-        return ResponseInputItem.ofMessage(msgBuilder.build());
-    }   
-    
     /**
-     * 공통: Response에서 첫 번째 text만 뽑는 헬퍼
+     * 공통: Response에서 마지막 text만 뽑는 헬퍼(앞에 중간 안내 문구가 올 수 있다)
      */
     private String extractText(Response response) {
         return response.output().stream()
@@ -678,7 +679,7 @@ public class OpenAIService {
             .flatMap(msg -> msg.content().stream())
             .flatMap(c -> c.outputText().stream())
             .map(ot -> ot.text())
-            .findFirst()
+            .reduce((first, second) -> second)
             .orElse("(no answer)");
     }
 

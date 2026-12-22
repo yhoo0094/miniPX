@@ -30,7 +30,9 @@
 		   AND T1.ITEM_SEQ = #{itemSeq} 
 		 </if>		 
 		 <if test='itemNm != null and itemNm != ""'>
-		   AND T1.ITEM_NM LIKE CONCAT('%', #{itemNm}, '%')
+		   AND (T1.ITEM_NM LIKE CONCAT('%', #{itemNm}, '%')
+		        /*'라면'처럼 상품명에 없는 말은 상세분류명으로 찾는다*/
+		        OR T1.ITEM_DTL_TYPE_CODE IN (SELECT CODE_DETAIL FROM tb_code_detail WHERE CODE_GROUP = 'ITEM_DTL_TYPE_CODE' AND CODE_DETAIL_NM = #{itemNm}))
 		 </if>		 
 		 <if test='itemType != null and itemType != ""'>
 		   AND T1.ITEM_TYPE_CODE = (SELECT CODE_DETAIL FROM tb_code_detail WHERE CODE_GROUP = 'ITEM_TYPE_CODE' AND CODE_DETAIL_NM = #{itemType}) 

@@ -7,6 +7,7 @@ import java.util.Map;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.mpx.minipx.framework.config.QuillSanitizer;
 import com.mpx.minipx.framework.util.Constant;
@@ -70,6 +71,7 @@ public class ManualService {
      * @생성일: 2026. 1. 4.
      * @설명: 매뉴얼 등록/수정
      */    
+    @Transactional   // 색인(Qdrant)에 실패하면 매뉴얼 저장도 취소
     public Map<String, Object> upsertManual(Map<String, Object> inData) {
         if (!"N".equalsIgnoreCase(String.valueOf(inData.get("useYn")))) {
             qdrantService.requireEmbeddingAllowed();
@@ -88,7 +90,7 @@ public class ManualService {
         	String useYn = String.valueOf(inData.get("useYn"));
         	
             if ("N".equalsIgnoreCase(useYn)) {
-                qdrantService.qdrantDeletePoint(inData.get("manualSeq"), "manuals");
+                qdrantService.qdrantDeleteManual(inData.get("manualSeq"));
             } else {
                 qdrantService.qdrantUpsertManual(inData);
             } 

@@ -77,7 +77,7 @@ public class ItemService {
      * @설명: 검색어와 비슷한 상품 목록 조회
      *        - 상품명 검색(LIKE)에 이미 나오는 상품은 제외한다.
      *        - 1등 유사도에 가깝고 최소 유사도 이상인 상품만 돌려준다.
-     *        - OpenAI·Qdrant 오류가 나도 상품 목록 검색은 계속 쓸 수 있도록 빈 목록으로 성공 처리한다.
+     *        - 임베딩·Qdrant 오류가 나도 상품 목록 검색은 계속 쓸 수 있도록 빈 목록으로 성공 처리한다.
      */
     public Map<String, Object> getSimilarItemList(Map<String, Object> inData) {
         qdrantService.requireEmbeddingAllowed();
@@ -91,7 +91,7 @@ public class ItemService {
     	}
 
     	try {
-    		float[] vector = qdrantService.embed(qdrantService.buildItemSearchText(itemNm));
+    		float[] vector = qdrantService.embedQuery(qdrantService.buildItemSearchText(itemNm));
     		List<Map<String, Object>> hits = qdrantService.searchItems(vector, SIMILAR_SEARCH_TOP_K, null);
     		if (hits.isEmpty()) {
     			return result;

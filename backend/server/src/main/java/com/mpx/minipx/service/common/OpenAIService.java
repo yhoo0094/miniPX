@@ -563,7 +563,7 @@ public class OpenAIService {
                     int finalLimit = 15;
 
                     // 1) 질문 임베딩
-                    float[] qv = qdrantService.embed(args.userQuery);
+                    float[] qv = qdrantService.embedQuery(args.userQuery);
 
                     // 2) Qdrant 검색
                     List<Map<String, Object>> hits = qdrantService.searchItems(qv, topK, args.itemType);
@@ -611,7 +611,7 @@ public class OpenAIService {
                     int finalLimit = 15;
 
                     // 1) 질문 임베딩
-                    float[] qv = qdrantService.embed(args.userQuery);
+                    float[] qv = qdrantService.embedQuery(args.userQuery);
 
                     // 2) Qdrant 검색
                     List<Map<String, Object>> hits = qdrantService.searchManuals(qv, topK, args.manualDvcdNm);

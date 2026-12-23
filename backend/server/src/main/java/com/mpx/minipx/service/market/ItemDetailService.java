@@ -147,7 +147,7 @@ public class ItemDetailService {
         	String useYn = String.valueOf(inData.get("useYn"));
         	
             if ("N".equalsIgnoreCase(useYn)) {
-                qdrantService.qdrantDeletePoint(inData.get("itemSeq"), "items");
+                qdrantService.qdrantDeleteItem(inData.get("itemSeq"));
             } else {
                 qdrantService.qdrantUpsertItem(inData);
             } 

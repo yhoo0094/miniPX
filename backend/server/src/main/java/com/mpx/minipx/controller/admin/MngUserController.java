@@ -65,6 +65,34 @@ public class MngUserController {
     }
     
     /**
+     * @메소드명: getRoleList
+     * @작성자: KimSangMin
+     * @생성일: 2026. 12. 29.
+     * @설명: 권한그룹 목록 조회
+     */
+    @PostMapping("/getRoleList")
+    public ResponseEntity<?> getRoleList(HttpServletRequest request) throws Exception {
+		// 사용자 정보 추출
+		String accessToken = JwtUtil.extractTokenFromCookies(request, "accessToken");
+		Claims claims;
+		try {
+			claims = JwtUtil.validateToken(accessToken, jwtSecret);
+		} catch (Exception e) {
+			return ResponseEntity.status(401).body("Invalid token");
+		}
+		
+		//관리자 권한 검증
+		if (!Integer.valueOf(3).equals(claims.get("roleSeq", Integer.class))) {
+			Map<String, Object> result = new HashMap<>();
+			result.put(Constant.RESULT, Constant.RESULT_FAILURE);
+			result.put(Constant.OUT_RESULT_MSG, "적합한 권한이 아닙니다.");
+			return ResponseEntity.ok(result);
+		}
+		
+		return ResponseEntity.ok(mngUserService.getRoleList());
+    }
+    
+    /**
      * @메소드명: insertUser
      * @작성자: KimSangMin
      * @생성일: 2025. 12. 26.

@@ -27,7 +27,7 @@
 		  FROM tb_order T1					/*테이블_주문*/
 		  JOIN tb_item T2					/*테이블_상품*/
 		    ON T1.ITEM_SEQ = T2.ITEM_SEQ
-		 WHERE 1 = 1
+		 WHERE T1.USER_SEQ NOT IN (SELECT USER_SEQ FROM tb_user WHERE ROLE_SEQ = 2)	/*게스트 주문 제외*/
 	   <choose>
 	     <when test="orderStatusCode == '001'">
 	       AND T1.ORDER_STATUS_CODE IN ('01', '02')
@@ -66,7 +66,7 @@
 			 , T1.LST_UPD_SEQ               /*최종수정자일련번호*/
 			 , T1.LST_UPD_DTTI              /*최종수정일시*/
 		  FROM tb_new_order T1				/*테이블_신규상품주문*/
-		 WHERE 1 = 1
+		 WHERE T1.USER_SEQ NOT IN (SELECT USER_SEQ FROM tb_user WHERE ROLE_SEQ = 2)	/*게스트 주문 제외*/
 	    <choose>
 	      <when test="orderStatusCode == '001'">
 	        AND T1.ORDER_STATUS_CODE IN ('01', '02')

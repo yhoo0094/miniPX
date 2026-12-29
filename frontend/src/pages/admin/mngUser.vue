@@ -60,6 +60,10 @@
             <span class="field-cont">{{ user.userNm }}</span>
           </div>
           <div class="field-row">
+            <span class="field-label">권한</span>
+            <span class="field-cont">{{ getRoleNm(user.roleSeq) }}</span>
+          </div>
+          <div class="field-row">
             <span class="field-label">사용여부</span>
             <span class="field-cont">{{ user.useYn }}</span>
           </div>
@@ -83,7 +87,7 @@
         </div>
 
         <!-- 수정(modify) 모드 -->
-        <div v-if="user.mode === 'modify'" class="user-main-info">
+        <div v-if="user.mode === 'modify'" class="user-main-info modify">
           <div class="field-row">
             <span class="field-label">아이디</span>
             <BaseInput
@@ -99,6 +103,14 @@
               class="field-input"
               placeholder="이름 입력"
             />              
+          </div>
+          <div class="field-row">
+            <span class="field-label">권한</span>
+            <BaseDropdown
+              v-model="user.roleSeq"
+              :options="roles"
+              :disabled="user.userSeq === userStore.user?.userSeq"
+            />
           </div>
           <div class="field-row">
             <span class="field-label">사용여부</span>
@@ -143,22 +155,50 @@ import { ref, onMounted } from 'vue';
 import api from '@/plugins/axios';
 import BaseInput from '@/components/common/BaseInput.vue';
 import BaseButton from '@/components/common/BaseButton.vue';
+import BaseDropdown from '@/components/common/BaseDropdown.vue';
 import BaseToast from '@/components/common/BaseToast.vue';
 import BaseToggle from '@/components/common/BaseToggle.vue';
 import Constant from '@/constants/constant';
 import { useUiStore } from '@/stores/uiStore';
+import { useUserStore } from '@/stores/userStore';
 import type { ApiResponse } from '@/types/api/response';
 import type { MngUser } from '@/types/user/user.mng.type.ts';
 
 const toastRef = ref();
 const uiStore = useUiStore();
+const userStore = useUserStore();
 const searchKeyword = ref('');
 
 const users = ref<MngUser[]>([]);
 
+// 권한 목록(드롭다운 옵션)
+const roles = ref<{ codeDetail: number; codeDetailNm: string }[]>([]);
+
 onMounted(() => {
+  getRoleList();
   getMngUserList();
 });
+
+// 권한 목록 조회
+const getRoleList = async() => {
+  try {
+    const response = await api.post<ApiResponse<any[]>>('/mngUser/getRoleList', {});
+    if (response.data?.RESULT === Constant.RESULT_SUCCESS) {
+      roles.value = response.data?.OUT_DATA || [];
+    } else {
+      toastRef.value?.showToast(
+        response.data?.OUT_RESULT_MSG || '처리 실패했습니다.'
+      );
+    }
+  } catch (e) {
+    console.error(e);
+    toastRef.value?.showToast('권한 목록 조회 중 오류가 발생했습니다.');
+  }
+};
+
+// 권한명
+const getRoleNm = (roleSeq?: number) =>
+  roles.value.find((role) => role.codeDetail === roleSeq)?.codeDetailNm || '';
 
 //조회
 const getMngUserList = async() => {
@@ -428,6 +468,7 @@ const insertUser = async() => {
 
 .field-label {
   width: 3.75rem;
+  flex-shrink: 0;
   font-size: 0.9rem;
   font-weight: bold;
   color: #475569;
@@ -442,6 +483,18 @@ const insertUser = async() => {
 .field-input {
   max-width: 10rem;
   height: 2rem;
+}
+
+/* 수정 모드는 입력칸이 넓어 한 줄에 놓일 때 항목 폭을 내용에 맞춘다 */
+@media (min-width: 1201px) {
+  .user-main-info.modify .field-row {
+    flex: 1 1 auto;
+    gap: 0.4rem;
+  }
+
+  .user-main-info.modify .field-label {
+    width: auto;
+  }
 }
 
 /* 버튼 영역 */

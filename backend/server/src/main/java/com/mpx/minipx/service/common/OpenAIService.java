@@ -13,8 +13,10 @@ import org.springframework.stereotype.Service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mpx.minipx.controller.common.BaseController;
 import com.mpx.minipx.dto.common.AiAnswerResult;
+import com.mpx.minipx.entity.TbUser;
 import com.openai.client.OpenAIClient;
 import com.mpx.minipx.framework.exception.OpenAIBlockedException;
+import com.mpx.minipx.repository.TbUserRepository;
 import com.openai.models.Reasoning;
 import com.openai.models.ReasoningEffort;
 import com.openai.models.responses.*;
@@ -33,6 +35,9 @@ public class OpenAIService {
 
     @Autowired
     private SqlSessionTemplate sqlSession;
+
+    @Autowired
+    private TbUserRepository tbUserRepository;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -55,6 +60,14 @@ public class OpenAIService {
     	Long loginUserSeq = ((Number)inData.get("loginUserSeq")).longValue();
     	Long sessionId = inData.get("sessionId") == null ? null : ((Number) inData.get("sessionId")).longValue();
     	String userInput = (String) inData.get("question");
+    	
+    	//AI 사용여부 확인(화면에서 상담창을 숨겨도 API는 직접 호출할 수 있다)
+    	TbUser user = tbUserRepository.findByUserSeq(loginUserSeq);
+    	if (user == null || !"Y".equals(user.getAiOpenYn())) {
+            aiAnswerResult.setAnswer("AI 상담을 사용할 수 없는 계정입니다. 관리자에게 문의해주세요.");
+            return aiAnswerResult;
+    	}
+    	
     	long ensuredSessionId = ensureSession(loginUserSeq, sessionId, userInput);
  	
     	

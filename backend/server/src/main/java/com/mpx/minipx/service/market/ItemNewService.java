@@ -14,6 +14,7 @@ import org.apache.commons.logging.LogFactory;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.http.MediaType;
@@ -23,6 +24,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.mpx.minipx.controller.common.BaseController;
 import com.mpx.minipx.dto.market.ItemImage;
+import com.mpx.minipx.dto.market.OrderCreatedEvent;
 import com.mpx.minipx.framework.util.Constant;
 
 import lombok.RequiredArgsConstructor;
@@ -35,6 +37,8 @@ public class ItemNewService {
 
     @Autowired
     private SqlSessionTemplate sqlSession;
+
+    private final ApplicationEventPublisher eventPublisher;
 
     // ★ application.properties 에서 주입
     @Value("${item.new.image-path}")
@@ -121,6 +125,13 @@ public class ItemNewService {
         int affected = sqlSession.update("com.mpx.minipx.mapper.ItemNewMapper.insertNewOrder", inData);
 
         if (affected > 0) {
+            // 주문 알림
+            Map<String, Object> item = new HashMap<>();
+            item.put("itemNm", inData.get("itemNm"));
+            item.put("cnt", inData.get("cnt"));
+            eventPublisher.publishEvent(
+                    new OrderCreatedEvent(inData.get("userSeq"), "02", List.of(item), inData.get("newOrderDtl")));
+
             result.put(Constant.OUT_DATA, inData);
             result.put(Constant.RESULT, Constant.RESULT_SUCCESS);
         } else {

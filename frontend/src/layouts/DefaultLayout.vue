@@ -41,5 +41,13 @@
     padding: 2rem 2rem 8rem 2rem;
     width: 100%;
   }
+
+  /* 휴대폰 화면 */
+  @media (max-width: 600px) {
+    .content-area {
+      min-width: 0;
+      padding: 0.75rem 0.75rem 6rem;
+    }
+  }
   </style>
   

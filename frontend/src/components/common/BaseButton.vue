@@ -157,4 +157,13 @@ const inlineStyle = computed(() => ({
   box-shadow: inherit;
   transform: none;
 }
+
+/* 휴대폰 화면 */
+@media (max-width: 600px) {
+  /* 손가락으로 누르기 쉬운 높이 */
+  .base-button {
+    min-height: 36px;
+    white-space: nowrap;
+  }
+}
 </style>

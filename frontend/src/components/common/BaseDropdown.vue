@@ -254,4 +254,11 @@ const select = (option: Option) => {
   background: rgba(148, 163, 184, 0.7);
   border-radius: 999px;
 }
+
+/* 휴대폰 화면 */
+@media (max-width: 600px) {
+  .dropdown-button {
+    min-height: 36px;
+  }
+}
 </style>

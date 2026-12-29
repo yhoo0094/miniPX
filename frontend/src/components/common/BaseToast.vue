@@ -66,4 +66,13 @@ defineExpose({ showToast });
   opacity: 0;
   transform: translate(-50%, -20px);
 }
+
+/* 휴대폰 화면 */
+@media (max-width: 600px) {
+  .toast {
+    width: max-content;
+    max-width: calc(100vw - 2rem);
+    box-sizing: border-box;
+  }
+}
 </style>

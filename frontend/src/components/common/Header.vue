@@ -225,5 +225,17 @@ const getChildren = (parent) => {
     font-size: 0.9rem;
   }
 }
+
+/* 휴대폰 화면 */
+@media (max-width: 600px) {
+  .nav-link {
+    white-space: nowrap;
+  }
+
+  /* 메뉴 자리를 확보한다 */
+  .user-id-info {
+    display: none;
+  }
+}
 </style>
 

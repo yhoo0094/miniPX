@@ -568,5 +568,47 @@ const insertUser = async() => {
     gap: 0.8rem;
   }  
 }
+
+/* 휴대폰 화면 */
+@media (max-width: 600px) {
+  .user-page-wrap {
+    padding: 1rem 0.75rem;
+  }
+
+  .user-header {
+    padding: 0 0 0.75rem;
+  }
+
+  .user-title-pill {
+    padding: 0.25rem 0;
+  }
+
+  .search-row {
+    padding: 0.75rem;
+  }
+
+  .search-group {
+    width: 100%;
+  }
+
+  /* 입력칸 안내 문구와 같은 내용이라 숨긴다 */
+  .search-label {
+    display: none;
+  }
+
+  .field-row {
+    height: auto;
+    min-height: 1.8rem;
+  }
+
+  .field-input {
+    height: auto;
+  }
+
+  /* 크레딧 숫자가 잘리지 않게 한다 */
+  .field-input :deep(input) {
+    min-width: 8rem;
+  }
+}
 </style>
 

@@ -31,6 +31,16 @@
         >
           검색
         </BaseButton>
+        <BaseButton
+          v-if="authLv > 1"
+          variant="secondary"
+          width="5rem"
+          height="2.125rem"
+          @click="moveToItemDetail"
+          type="button"
+        >
+          상품등록
+        </BaseButton>
       </div>
     </div>
 
@@ -82,12 +92,6 @@
       </div>
     </template>
     <div v-if="similarLoading" class="similar-loading">비슷한 상품을 찾는 중입니다...</div>
-    <!-- 버튼 -->
-    <div v-if="authLv > 1" class="btn-box">
-      <BaseButton type="button" @click="moveToItemDetail" class="action-btn">
-        상품등록
-      </BaseButton>
-    </div>
   </div>
 </template>
 
@@ -495,14 +499,6 @@ const moveToItemDetail = () => {
   text-align: center;
   font-size: 0.9rem;
   color: #9ca3af;
-}
-
-/* 버튼 영역 */
-.btn-box {
-  text-align: right;
-  height: 3rem;
-  vertical-align: middle;
-  line-height: 3rem;
 }
 
 /* ...px 이하일 때 */

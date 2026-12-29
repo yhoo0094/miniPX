@@ -11,7 +11,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.mpx.minipx.framework.util.Constant;
 import com.mpx.minipx.framework.util.JwtUtil;
+import com.mpx.minipx.repository.RedisPermissionRepository;
 import com.mpx.minipx.service.info.ManualService;
 
 import io.jsonwebtoken.Claims;
@@ -27,6 +29,9 @@ public class ManualController {
 
     @Autowired
     private ManualService manualService;
+
+    @Autowired
+    private RedisPermissionRepository redisPermissionRepository;
 
     /**
      * @메소드명: getManualList
@@ -98,6 +103,15 @@ public class ManualController {
         } catch (Exception e) {
             return ResponseEntity.status(401).body("Invalid token");
         }
+
+        // 매뉴얼 수정 권한이 있는 사용자만 허용
+        if (!redisPermissionRepository.hasWritePermission(claims.getSubject(), "/info/mngManual")) {
+            Map<String, Object> result = new HashMap<>();
+            result.put(Constant.RESULT, Constant.RESULT_FAILURE);
+            result.put(Constant.OUT_RESULT_MSG, "적합한 권한이 아닙니다.");
+            return ResponseEntity.ok(result);
+        }
+
         inData.put("loginUserId", (String) claims.get("userId"));
         inData.put("loginUserSeq", claims.get("userSeq"));
         Map<String, Object> result = manualService.upsertManual(inData);

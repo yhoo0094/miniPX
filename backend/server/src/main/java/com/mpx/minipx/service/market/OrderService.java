@@ -65,7 +65,12 @@ public class OrderService {
         
         int affected = sqlSession.update(sql, inData);
         result.put(Constant.OUT_DATA, affected);
-        result.put(Constant.RESULT, Constant.RESULT_SUCCESS);
+        if (affected > 0) {
+            result.put(Constant.RESULT, Constant.RESULT_SUCCESS);
+        } else {
+            result.put(Constant.RESULT, Constant.RESULT_FAILURE);
+            result.put(Constant.OUT_RESULT_MSG, "본인 주문 내용만 변경할 수 있습니다.");
+        }
         return result;
     }       
 }

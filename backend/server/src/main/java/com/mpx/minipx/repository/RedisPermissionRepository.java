@@ -30,6 +30,11 @@ public class RedisPermissionRepository {
         return Optional.ofNullable(value).map(Integer::valueOf);
     }
 
+    // 수정 권한(2 이상) 여부
+    public boolean hasWritePermission(String userId, String path) {
+        return getPermission(userId, path).orElse(0) >= 2;
+    }
+
     // 전체 권한 삭제 (ex. 로그아웃 또는 권한 변경 시)
     public void deleteAllPermissions(String userId) {
         String key = getKey(userId);

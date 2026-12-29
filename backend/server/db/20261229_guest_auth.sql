@@ -13,7 +13,7 @@ INSERT INTO tb_auth                         /*테이블_권한*/
      )
 SELECT M.MNU_SEQ
      , '2'
-     , IF(M.URL = '/info/pwchng', 0, IFNULL(A.AUTH_GRADE, 0))    /*함께 쓰는 계정이라 비밀번호는 바꿀 수 없다*/
+     , IFNULL(A.AUTH_GRADE, 0)
      , '게스트'
      , 1
      , NOW()
@@ -29,7 +29,7 @@ SELECT M.MNU_SEQ
      , LST_UPD_SEQ  = VALUES(LST_UPD_SEQ)
      , LST_UPD_DTTI = VALUES(LST_UPD_DTTI);
 
--- 확인: 관리자 메뉴와 비밀번호변경은 0, 나머지는 1이어야 한다
+-- 확인: 관리자 메뉴는 0, 나머지는 1이어야 한다
 SELECT M.MNU_SEQ, M.URL, M.MNU_NM, A.AUTH_GRADE
   FROM tb_mnu M
   JOIN tb_auth A

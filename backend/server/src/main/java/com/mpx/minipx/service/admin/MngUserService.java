@@ -154,10 +154,6 @@ public class MngUserService {
         if (roleList.stream().noneMatch(role -> roleSeq.equals(String.valueOf(role.get("codeDetail"))))) {
             return "존재하지 않는 권한입니다.";
         }
-        // 게스트는 비밀번호를 바꿀 수 없으므로 초기 비밀번호인 채로 공개되지 않게 막는다
-        if (String.valueOf(Constant.ROLE_GUEST).equals(roleSeq) && !"N".equals(before.getPwInitYn())) {
-            return "초기 비밀번호를 사용 중인 계정입니다. 해당 계정으로 로그인해 비밀번호를 변경한 뒤 게스트로 지정해주세요.";
-        }
         return null;
     }
 }

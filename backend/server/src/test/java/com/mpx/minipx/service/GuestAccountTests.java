@@ -19,6 +19,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mybatis.spring.SqlSessionTemplate;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.mpx.minipx.entity.TbUser;
@@ -99,23 +100,28 @@ class GuestAccountTests {
     }
 
     @Test
-    void 초기_비밀번호인_계정은_게스트로_지정할_수_없다() {
+    void 초기_비밀번호인_계정도_게스트로_지정할_수_있다() {
         when(user.getPwInitYn()).thenReturn("Y");
-        assertRejected(update(2, 1));
+        assertEquals("RESULT_SUCCESS", update(2, 1).get("RESULT"));
+        verify(sqlSession).update(contains("updateUser"), any());
     }
 
     @Test
-    void 게스트는_비밀번호를_바꿀_수_없다() {
+    void 게스트도_비밀번호를_바꿀_수_있다() {
+        BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+        String userPw = encoder.encode("a");
         when(user.getRoleSeq()).thenReturn(2);
+        when(user.getUserPw()).thenReturn(userPw);
         UserService userService = new UserService(authService);
         ReflectionTestUtils.setField(userService, "sqlSession", sqlSession);
         ReflectionTestUtils.setField(userService, "tbUserRepository", users);
+        ReflectionTestUtils.setField(userService, "passwordEncoder", encoder);
 
         Map<String, Object> result = userService.changePassword(
                 new HashMap<>(Map.of("userId", "tester", "currentPassword", "a", "newPassword", "b")), null);
 
-        assertEquals(false, result.get("RESULT"));
-        verify(sqlSession, never()).update(anyString(), any());
+        assertEquals("RESULT_SUCCESS", result.get("RESULT"));
+        verify(sqlSession).update(contains("changePassword"), any());
     }
 
     @Test

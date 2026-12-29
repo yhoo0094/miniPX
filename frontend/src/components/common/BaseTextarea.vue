@@ -100,4 +100,12 @@ const styleProp = computed(() => {
 .base-textarea textarea[readonly]:hover {
   border-color: #b8c4d1;
 }
+
+/* 휴대폰 화면 */
+@media (max-width: 600px) {
+  /* 16px보다 작으면 아이폰이 입력할 때 화면을 확대한다 */
+  .base-textarea textarea {
+    font-size: 16px;
+  }
+}
 </style>

@@ -156,4 +156,25 @@ const props = withDefaults(defineProps<Props>(), {
 .base-input input[readonly]:hover {
   border-color: #b8c4d1;
 }
+
+/* 휴대폰 화면 */
+@media (max-width: 600px) {
+  .base-input {
+    min-width: 0;
+  }
+
+  /* 16px보다 작으면 아이폰이 입력할 때 화면을 확대한다 */
+  .base-input input {
+    width: 100%;
+    min-height: 36px;
+    padding: 0 0.5rem;
+    box-sizing: border-box;
+    font-size: 16px;
+  }
+
+  /* 날짜는 글자를 직접 입력하지 않으므로 잘리지 않게 원래 크기로 둔다 */
+  .base-input input[type='date'] {
+    font-size: 1rem;
+  }
+}
 </style>

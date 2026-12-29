@@ -838,4 +838,41 @@ onMounted(() => {
   width: 7rem;
   height: 2.5rem;
 }
+
+/* 휴대폰 화면 */
+@media (max-width: 600px) {
+  .order-container {
+    padding: 1rem 0.75rem;
+  }
+
+  .order-form {
+    padding: 1rem 0.75rem;
+  }
+
+  .form-row > .label {
+    width: 4.25rem;
+    flex-shrink: 0;
+    margin-right: 0.75rem;
+  }
+
+  .field-wrap {
+    min-width: 0;
+  }
+
+  /* 조회 모드의 상품명, 가격 */
+  .field-wrap > .label {
+    width: auto;
+    margin-right: 0;
+    text-align: left;
+  }
+
+  .action-btn {
+    flex: 1;
+  }
+
+  .cnt-btn {
+    width: 36px;
+    height: 36px;
+  }
+}
 </style>

@@ -335,4 +335,34 @@ onMounted(() => {
   display: flex;
   justify-content: flex-end;
 }
+
+/* 휴대폰 화면 */
+@media (max-width: 600px) {
+  .order-container {
+    padding: 1rem 0.75rem;
+  }
+
+  .order-form {
+    padding: 1rem 0.75rem;
+  }
+
+  .form-row > .label {
+    width: 4.25rem;
+    flex-shrink: 0;
+    margin-right: 0.75rem;
+  }
+
+  .field-wrap {
+    min-width: 0;
+  }
+
+  .title-main {
+    margin-bottom: 0.75rem;
+  }
+
+  .title-pill {
+    display: flex;
+    padding: 0.25rem 0;
+  }
+}
 </style>

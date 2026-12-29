@@ -547,5 +547,105 @@ const clickItemCard = (orderDvcd: string, itemSeq: number, orderSeq: number) => 
   font-weight: bold;
   letter-spacing: 0.02rem;
 }
+
+/* 휴대폰 화면 */
+@media (max-width: 600px) {
+  .order-page-wrap {
+    padding: 1rem 0.75rem;
+  }
+
+  .order-header {
+    padding: 0 0 0.75rem;
+  }
+
+  .order-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+
+  .order-title-main {
+    flex-direction: column;
+  }
+
+  .order-title-pill {
+    padding: 0.25rem 0;
+  }
+
+  .order-unpaid {
+    justify-content: center;
+  }
+
+  .search-row {
+    padding: 0.75rem;
+  }
+
+  .search-group {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .search-group.flex {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+  }
+
+  .search-label {
+    flex: 1 0 100%;
+  }
+
+  .search-input.date {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    min-height: 36px;
+    box-sizing: border-box;
+    font-size: 16px;
+  }
+
+  .search-tilde {
+    margin: 0;
+  }
+
+  .search-group > .dropdown-container {
+    flex: 1 0 100%;
+  }
+
+  .search-group > .dropdown-container :deep(.dropdown-button) {
+    width: 100%;
+  }
+
+  .order-card {
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+
+  .order-image-box {
+    width: 5.5rem;
+    min-width: 5.5rem;
+    height: 5.5rem;
+  }
+
+  .field-label {
+    flex-shrink: 0;
+  }
+
+  .order-image {
+    max-width: 100%;
+    max-height: 100%;
+  }
+
+  .order-main-info {
+    min-width: 0;
+  }
+
+  .field-row {
+    gap: 0.5rem;
+  }
+
+  .field-row > .field-cont {
+    min-width: 0;
+  }
+}
 </style>
 

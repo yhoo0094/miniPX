@@ -524,4 +524,40 @@ const moveToItemDetail = () => {
     font-size: 0.7rem;
   }  
 }
+
+/* 휴대폰 화면 */
+@media (max-width: 600px) {
+  .container {
+    padding: 0.75rem;
+  }
+
+  .filters {
+    padding: 0.75rem;
+  }
+
+  .filters > .dropdown-container {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .filters > .dropdown-container :deep(.dropdown-button) {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .search-group {
+    flex: 1 1 100%;
+  }
+
+  .section-desc {
+    display: block;
+    margin-left: 0;
+  }
+
+  .info-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+}
 </style>

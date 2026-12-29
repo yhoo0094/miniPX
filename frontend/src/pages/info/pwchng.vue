@@ -160,5 +160,22 @@ const changePassword = async () => {
   justify-content: flex-end;
   margin-top: 1.5rem;
 }
+
+/* 휴대폰 화면 */
+@media (max-width: 600px) {
+  .content-box {
+    padding: 1rem;
+  }
+
+  .form-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.375rem;
+  }
+
+  .form-label {
+    width: auto;
+  }
+}
 </style>
 

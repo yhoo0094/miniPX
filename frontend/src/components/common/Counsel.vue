@@ -394,4 +394,23 @@ const scrollToBottom = async () => {
   border-top: 6px solid transparent;
   border-bottom: 6px solid transparent;
 }
+
+/* 휴대폰 화면 */
+@media (max-width: 600px) {
+  .counsel-img {
+    width: 3.5rem;
+    height: 3.5rem;
+  }
+
+  .counsel-text-box {
+    left: 0;
+    right: 0;
+    bottom: 5rem;
+  }
+
+  .bubble {
+    width: 100%;
+    resize: none;
+  }
+}
 </style>

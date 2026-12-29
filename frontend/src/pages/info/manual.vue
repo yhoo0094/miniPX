@@ -513,4 +513,43 @@ const moveToMngManual = (manualSeq?: number) => {
     padding: 0.8rem 0.85rem;
   }
 }
+
+/* 휴대폰 화면 */
+@media (max-width: 600px) {
+  .manual-page-wrap {
+    padding: 1rem 0.75rem;
+  }
+
+  .manual-header {
+    padding: 0 0 0.75rem;
+  }
+
+  .manual-title-pill {
+    padding: 0.25rem 0;
+  }
+
+  .search-row {
+    padding: 0.75rem;
+  }
+
+  .search-group .search-group {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+  }
+
+  .manual-content :deep(img) {
+    max-width: 100%;
+    height: auto;
+  }
+
+  .pagination {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  /* 페이지 버튼과 겹치지 않게 위에 놓는다 */
+  .pagination-left {
+    position: static;
+  }
+}
 </style>

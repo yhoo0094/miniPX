@@ -621,5 +621,50 @@ const toggleAll = () => {
  font-weight: bold;
  flex: 1;
 }
+
+/* 휴대폰 화면 */
+@media (max-width: 600px) {
+  .basket-page-wrap {
+    padding: 1rem 0.75rem;
+  }
+
+  .basket-header {
+    padding: 0 0 0.75rem;
+  }
+
+  .basket-title-main {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .basket-title-pill {
+    padding: 0.25rem 0;
+  }
+
+  .basket-item-body {
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+
+  .basket-item-image-box {
+    width: 5.5rem;
+    height: 5.5rem;
+    flex-shrink: 0;
+  }
+
+  .field-label {
+    flex-shrink: 0;
+  }
+
+  /* 상품명을 줄이지 않고 모두 보여 준다 */
+  .field-cont {
+    white-space: normal;
+  }
+
+  .cnt-btn {
+    width: 36px;
+    height: 36px;
+  }
+}
 </style>
 

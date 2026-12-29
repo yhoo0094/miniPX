@@ -27,6 +27,9 @@ public class Constant
 	public static final String AUTH_LIST		= "AUTH_LIST";			    //권한 목록
 	public static final String FREE_AUTH_LIST	= "FREE_AUTH_LIST";		    //권한이 필요없는 목록
 	                                                                        
+	//권한그룹(tb_role) 관련
+	public static final int    ROLE_GUEST 		= 2;					    //게스트
+
 	//엑셀 관련                                                             
 	public static final String EXCEL_FILENM 	= "EXCEL_FILENM";		    //파일명
 	public static final String EXCEL_SHEETNM 	= "EXCEL_SHEETNM";		    //시트명	

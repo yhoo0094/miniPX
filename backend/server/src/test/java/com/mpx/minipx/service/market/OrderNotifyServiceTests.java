@@ -97,6 +97,9 @@ class OrderNotifyServiceTests {
         when(user.getUserNm()).thenReturn("홍길동");
         TbUserRepository users = mock(TbUserRepository.class);
         when(users.findByUserSeq(7L)).thenReturn(user);
+        TbUser guest = mock(TbUser.class);
+        when(guest.getRoleSeq()).thenReturn(2);
+        when(users.findByUserSeq(8L)).thenReturn(guest);
 
         context = new AnnotationConfigApplicationContext();
         context.registerBean(SqlSessionTemplate.class, () -> sqlSession);
@@ -177,6 +180,15 @@ class OrderNotifyServiceTests {
         service.insertNewOrder(new HashMap<>(Map.of("userSeq", 7, "itemNm", "<신상> 과자", "cnt", "3", "newOrderDtl", "매운맛")), null);
 
         assertEquals("🆕 신규상품 주문이 들어왔습니다.\n주문자: 홍길동\n\n- <신상> 과자 3개\n\n요청 내용: 매운맛", nextText());
+    }
+
+    @Test
+    void 게스트_주문은_보내지_않는다() throws Exception {
+        ItemDetailService service = new ItemDetailService(mock(QdrantService.class), context);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "sqlSession", sqlSession);
+        service.requestOrder(new HashMap<>(Map.of("userSeq", 8, "itemSeq", 1, "price", 1200, "unit", 10, "cnt", 2)));
+
+        assertNull(messages.poll(1, TimeUnit.SECONDS));
     }
 
     @Test

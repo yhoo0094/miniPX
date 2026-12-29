@@ -14,6 +14,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 import com.mpx.minipx.dto.market.OrderCreatedEvent;
 import com.mpx.minipx.entity.TbUser;
+import com.mpx.minipx.framework.util.Constant;
 import com.mpx.minipx.repository.TbUserRepository;
 import com.mpx.minipx.service.common.TelegramService;
 
@@ -36,6 +37,7 @@ public class OrderNotifyService {
      * @설명: 새 주문을 텔레그램으로 알림
      *        - 주문 저장이 확정된 뒤 별도 스레드에서 보내므로, 알림이 늦거나 실패해도 주문에는 영향이 없다.
      *        - 트랜잭션 없이 저장하는 주문도 있어 fallbackExecution을 켠다.
+     *        - 게스트 주문은 실제 주문이 아니므로 알리지 않는다.
      */
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
@@ -44,7 +46,11 @@ public class OrderNotifyService {
             return;
         }
         try {
-            telegramService.sendMessage(buildMessage(event));
+            TbUser user = tbUserRepository.findByUserSeq(Long.valueOf(String.valueOf(event.userSeq())));
+            if (user != null && Integer.valueOf(Constant.ROLE_GUEST).equals(user.getRoleSeq())) {
+                return;
+            }
+            telegramService.sendMessage(buildMessage(event, user));
         } catch (Exception e) {
             log.warn("주문 알림 작성 실패", e);
         }
@@ -56,9 +62,8 @@ public class OrderNotifyService {
      * @생성일: 2026. 12. 29.
      * @설명: 주문 알림 문구 생성
      */
-    private String buildMessage(OrderCreatedEvent event) {
+    private String buildMessage(OrderCreatedEvent event, TbUser user) {
         boolean isNewItem = "02".equals(event.orderDvcd());
-        TbUser user = tbUserRepository.findByUserSeq(Long.valueOf(String.valueOf(event.userSeq())));
 
         StringBuilder sb = new StringBuilder();
         sb.append(isNewItem ? "🆕 신규상품 주문이 들어왔습니다." : "🛒 새 주문이 들어왔습니다.");

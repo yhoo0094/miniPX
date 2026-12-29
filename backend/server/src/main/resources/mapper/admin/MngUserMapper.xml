@@ -33,6 +33,14 @@
 		 ORDER BY T1.USER_NM
 	</select>	
 	
+	<!-- 권한그룹 목록 조회(화면의 드롭다운 형식) -->
+	<select id="getRoleList" resultType="camelCaseMap">
+		SELECT T1.ROLE_SEQ AS CODE_DETAIL                /*권한그룹일련번호*/
+			 , T1.ROLE_NM AS CODE_DETAIL_NM              /*권한그룹명*/
+		  FROM tb_role T1								 /*테이블_권한그룹*/ 
+		 ORDER BY T1.ROLE_ORDER
+	</select>	
+	
 	<!--중복 아이디 숫자 검증-->
 	<select id="countUserId" parameterType="map" resultType="camelCaseMap">
 		SELECT COUNT(*) AS CNT
@@ -74,6 +82,9 @@
 			 , AI_OPEN_YN 			= #{aiOpenYn}
 			 , CREDIT               = #{credit}
 			 , USE_YN               = #{useYn}
+			 <if test='roleSeq != null'>
+			 , ROLE_SEQ             = #{roleSeq}
+			 </if>
 	         , LST_UPD_SEQ 			= #{loginUserSeq}
 	         , LST_UPD_DTTI 		= NOW()
 	     WHERE USER_SEQ				= #{userSeq}

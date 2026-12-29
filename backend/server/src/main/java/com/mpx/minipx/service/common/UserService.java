@@ -177,7 +177,8 @@ public class UserService {
         List<Map<String, Object>> mnuList = sqlSession.selectList("com.mpx.minipx.mapper.UserMapper.getUserMnuList", inData);
         result.put("mnuList", mnuList);
         
-        // Redis에 권한 저장
+        // Redis에 권한 저장(메뉴에서 빠진 이전 권한이 남지 않도록 먼저 지운다)
+        redisPermissionRepository.deleteAllPermissions(userId);
         for (Map<String, Object> menu : mnuList) {
             String url = String.valueOf(menu.get("url"));          // URL 컬럼
             Integer authGrade = Integer.parseInt(String.valueOf(menu.get("authGrade"))); // 권한 (0: 없음, 1: 읽기, 2: 쓰기)
@@ -208,6 +209,13 @@ public class UserService {
         if (user == null) {
             result.put(Constant.RESULT, false);
             result.put("message", "존재하지 않는 사용자입니다.");
+            return result;
+        }
+        
+        // 게스트는 여러 명이 함께 쓰는 계정이라 비밀번호를 바꿀 수 없다
+        if (Integer.valueOf(Constant.ROLE_GUEST).equals(user.getRoleSeq())) {
+            result.put(Constant.RESULT, false);
+            result.put("message", "게스트 계정은 비밀번호를 변경할 수 없습니다.");
             return result;
         }
         

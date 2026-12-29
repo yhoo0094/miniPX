@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -13,11 +14,13 @@ import org.apache.commons.logging.LogFactory;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.mpx.minipx.controller.common.BaseController;
+import com.mpx.minipx.dto.market.OrderCreatedEvent;
 import com.mpx.minipx.framework.util.Constant;
 import com.mpx.minipx.service.common.QdrantService;
 
@@ -27,6 +30,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ItemDetailService {
     private final QdrantService qdrantService;
+    private final ApplicationEventPublisher eventPublisher;
 	
 	protected static final Log log = LogFactory.getLog(BaseController.class);
 //	protected static final Logger logger = LogManager.getLogger(ControllerAdvice.class);
@@ -64,6 +68,15 @@ public class ItemDetailService {
         Map<String, Object> result = new HashMap<>();
         
         int affected = sqlSession.insert("com.mpx.minipx.mapper.ItemDetailMapper.insertOrder", inData);
+
+        // 주문 알림(화면에서 받은 cnt는 판매단위 수량)
+        Map<String, Object> item = new HashMap<>();
+        item.put("itemSeq", inData.get("itemSeq"));
+        item.put("price", inData.get("price"));
+        item.put("unit", inData.get("unit"));
+        item.put("unitCnt", inData.get("cnt"));
+        eventPublisher.publishEvent(new OrderCreatedEvent(inData.get("userSeq"), "01", List.of(item), null));
+
         result.put(Constant.OUT_DATA, affected);
         result.put(Constant.RESULT, Constant.RESULT_SUCCESS);
         return result;

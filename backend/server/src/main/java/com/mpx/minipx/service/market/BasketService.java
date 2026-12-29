@@ -3,15 +3,19 @@ package com.mpx.minipx.service.market;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.mpx.minipx.controller.common.BaseController;
+import com.mpx.minipx.dto.market.OrderCreatedEvent;
 import com.mpx.minipx.framework.util.Constant;
 
 import lombok.RequiredArgsConstructor;
@@ -24,6 +28,8 @@ public class BasketService {
 	
     @Autowired
     private SqlSessionTemplate sqlSession;      
+
+    private final ApplicationEventPublisher eventPublisher;
 
     /**
      * @메소드명: getBasketList
@@ -94,8 +100,7 @@ public class BasketService {
     public Map<String, Object> insertOrder(Map<String, Object> inData) throws Exception {
         Map<String, Object> result = new HashMap<>();
 
-        @SuppressWarnings("unchecked")
-        List<Long> itemSeqList = (List<Long>) inData.get("itemSeqList");
+        List<?> itemSeqList = (List<?>) inData.get("itemSeqList");   // JSON 숫자라 Integer로 들어올 수 있다
 
         if (itemSeqList == null || itemSeqList.isEmpty()) {
             result.put("RESULT", Constant.RESULT_FAILURE);
@@ -103,10 +108,18 @@ public class BasketService {
             return result;
         }
         
+        // 주문하면 장바구니에서 지워지므로 알림에 쓸 상품을 먼저 조회
+        Set<String> itemSeqSet = itemSeqList.stream().map(String::valueOf).collect(Collectors.toSet());
+        List<Map<String, Object>> basketList = sqlSession.selectList("com.mpx.minipx.mapper.BasketMapper.getBasketList", inData);
+        List<Map<String, Object>> orderItems = basketList.stream()
+                .filter(item -> itemSeqSet.contains(String.valueOf(item.get("itemSeq"))))
+                .toList();
+
         int insertCnt = sqlSession.insert("com.mpx.minipx.mapper.BasketMapper.insertOrderList", inData);
         int deleteCnt = sqlSession.delete("com.mpx.minipx.mapper.BasketMapper.deleteBasketList", inData);
 
         if (insertCnt > 0 && deleteCnt > 0) {
+            eventPublisher.publishEvent(new OrderCreatedEvent(inData.get("userSeq"), "01", orderItems, null));
             result.put("RESULT", Constant.RESULT_SUCCESS);
         } else if(insertCnt == 0) {
             result.put("RESULT", Constant.RESULT_FAILURE);

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+  PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+  "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.mpx.minipx.mapper.MngPoliMapper">
+
+	<!-- 정책값 조회 -->
+	<select id="getPoliVal" parameterType="string" resultType="string">
+		SELECT T1.POLI_VAL                               /*정책값*/
+		  FROM tb_poli T1								 /*테이블_정책*/ 
+		 WHERE T1.POLI_NM = #{poliNm}                    /*정책명*/
+		 ORDER BY T1.POLI_SEQ
+		 LIMIT 1
+	</select>	
+	
+	<!-- 정책값 수정 -->
+	<update id="updatePoliVal" parameterType="map">
+	    UPDATE tb_poli                                   /*테이블_정책*/ 
+	       SET POLI_VAL     = #{poliVal}                 /*정책값*/
+	         , LST_UPD_SEQ  = #{loginUserSeq}            /*최종수정자일련번호*/
+	         , LST_UPD_DTTI = NOW()                      /*최종수정일시*/
+	     WHERE POLI_NM      = #{poliNm}                  /*정책명*/
+	</update>	
+</mapper>

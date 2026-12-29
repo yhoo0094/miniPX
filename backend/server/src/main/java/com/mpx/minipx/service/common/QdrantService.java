@@ -32,6 +32,7 @@ import com.mpx.minipx.framework.util.Constant;
 import com.mpx.minipx.framework.config.OpenAIConfig;
 import com.mpx.minipx.framework.exception.EmbeddingUnavailableException;
 import com.mpx.minipx.framework.exception.OpenAIBlockedException;
+import com.mpx.minipx.repository.SimilarSearchCacheRepository;
 
 import reactor.netty.http.client.HttpClient;
 
@@ -53,6 +54,9 @@ public class QdrantService {
     
     @Autowired
     private SqlSessionTemplate sqlSession;    
+
+    @Autowired
+    private SimilarSearchCacheRepository similarSearchCache;
 
     public QdrantService(
             Environment environment,
@@ -239,6 +243,7 @@ public class QdrantService {
         point.put("payload", payload);
 
         upsertPoints(List.of(point), itemCollection);
+        similarSearchCache.invalidateHits();
 
         result.put("success", true);
         return result;
@@ -310,7 +315,11 @@ public class QdrantService {
 
             points.add(point);
         }
-        replaceCollection(itemCollection, points, List.of("itemTypeCodeNm", "itemDtlTypeCodeNm"));
+        try {
+            replaceCollection(itemCollection, points, List.of("itemTypeCodeNm", "itemDtlTypeCodeNm"));
+        } finally {
+            similarSearchCache.invalidateHits();   // 중간에 실패해도 색인은 이미 바뀌었을 수 있다
+        }
         
         result.put(Constant.RESULT, Constant.RESULT_SUCCESS);
         result.put("total", rows.size());
@@ -405,6 +414,7 @@ public class QdrantService {
      */
     public void qdrantDeleteItem(Object itemSeq) {
         qdrantDeletePoint(itemSeq, itemCollection);
+        similarSearchCache.invalidateHits();
     }
 
     /**
@@ -552,6 +562,16 @@ public class QdrantService {
      */
     public float[] embedQuery(String query) {
         return embed(queryPrefix + query);
+    }
+
+    /**
+     * @메소드명: getQueryKey
+     * @작성자: KimSangMin
+     * @생성일: 2026. 12. 29.
+     * @설명: 검색어 임베딩을 구분하는 값(모델이나 색인, 검색어 형식이 바뀌면 달라진다)
+     */
+    public String getQueryKey(String query) {
+        return itemCollection + "|" + model + "|" + queryPrefix + query;
     }
 
     /**

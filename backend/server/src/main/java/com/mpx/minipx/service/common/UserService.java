@@ -212,13 +212,6 @@ public class UserService {
             return result;
         }
         
-        // 게스트는 여러 명이 함께 쓰는 계정이라 비밀번호를 바꿀 수 없다
-        if (Integer.valueOf(Constant.ROLE_GUEST).equals(user.getRoleSeq())) {
-            result.put(Constant.RESULT, false);
-            result.put("message", "게스트 계정은 비밀번호를 변경할 수 없습니다.");
-            return result;
-        }
-        
         // BCrypt로 비밀번호 비교
         String userPw = user.getUserPw();
         if (!passwordEncoder.matches((String)inData.get("currentPassword"), userPw)) {

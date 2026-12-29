@@ -90,6 +90,7 @@
 	         , LST_UPD_SEQ 			= #{userSeq}
 	         , LST_UPD_DTTI 		= NOW()
 	     WHERE ORDER_SEQ   			= #{orderSeq}
+	       AND USER_SEQ				= #{userSeq}		/*본인 주문만*/
 	</update>		
 	
 	<!-- 신규상품주문 상태수정 -->
@@ -99,5 +100,6 @@
 	         , LST_UPD_SEQ 			= #{userSeq}
 	         , LST_UPD_DTTI 		= NOW()
 	     WHERE NEW_ORDER_SEQ   		= #{orderSeq}
+	       AND USER_SEQ				= #{userSeq}		/*본인 주문만*/
 	</update>		
 </mapper>

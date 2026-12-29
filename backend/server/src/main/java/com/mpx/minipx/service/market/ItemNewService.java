@@ -24,6 +24,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.mpx.minipx.controller.common.BaseController;
 import com.mpx.minipx.dto.market.ItemImage;
 import com.mpx.minipx.framework.util.Constant;
+import com.mpx.minipx.framework.util.FileUtil;
 
 import lombok.RequiredArgsConstructor;
 
@@ -50,6 +51,14 @@ public class ItemNewService {
     	Map<String, Object> result = new HashMap<String, Object>(); 
     	Map<String, Object> map = sqlSession.selectOne("com.mpx.minipx.mapper.ItemNewMapper.getNewOrder", inData);
     	
+    	//없는 주문
+    	if (map == null) {
+    		result.put(Constant.RESULT, Constant.RESULT_FAILURE);
+    		result.put(Constant.RESULT_DETAIL, Constant.UNAUTHORIZED_ACCESS);
+    		result.put(Constant.OUT_RESULT_MSG, "본인 주문 내용만 조회할 수 있습니다.");
+    		return result;
+    	}
+
     	//조회하는 사용자와 주문자가 일치하지 않을 경우(관리자는 조회 가능)
     	Long inUserSeq  = ((Number) inData.get("userSeq")).longValue();
     	Long mapUserSeq = map.get("userSeq") == null 
@@ -63,6 +72,7 @@ public class ItemNewService {
     		result.put(Constant.RESULT, Constant.RESULT_FAILURE);
     		result.put(Constant.RESULT_DETAIL, Constant.UNAUTHORIZED_ACCESS);
     		result.put(Constant.OUT_RESULT_MSG, "본인 주문 내용만 조회할 수 있습니다.");
+    		return result;
     	}
     	
     	result.put(Constant.OUT_DATA, map);
@@ -207,10 +217,7 @@ public class ItemNewService {
 	        throw new IllegalStateException("이미지 경로 없음");
 	    }
 	    
-	    Path filePath = Paths.get(imageBasePath + img);
-	    if (!Files.exists(filePath)) {
-	        throw new IllegalStateException("이미지 파일 없음: " + filePath);
-	    }
+	    Path filePath = FileUtil.resolveInside(imageBasePath, img);
 	
 	    Resource resource = new UrlResource(filePath.toUri());
 	    if (!resource.isReadable()) {

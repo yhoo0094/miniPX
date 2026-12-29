@@ -5,9 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -23,6 +21,7 @@ import org.springframework.http.MediaTypeFactory;
 import com.mpx.minipx.controller.common.BaseController;
 import com.mpx.minipx.dto.market.ItemImage;
 import com.mpx.minipx.framework.util.Constant;
+import com.mpx.minipx.framework.util.FileUtil;
 import com.mpx.minipx.service.common.QdrantService;
 
 import lombok.RequiredArgsConstructor;
@@ -147,10 +146,7 @@ public class ItemService {
             throw new IllegalStateException("이미지 경로 없음");
         }
         
-        Path filePath = Paths.get(imageBasePath + img);
-        if (!Files.exists(filePath)) {
-            throw new IllegalStateException("이미지 파일 없음: " + filePath);
-        }
+        Path filePath = FileUtil.resolveInside(imageBasePath, img);
 
         Resource resource = new UrlResource(filePath.toUri());
         if (!resource.isReadable()) {

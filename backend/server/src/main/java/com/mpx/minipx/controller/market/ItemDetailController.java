@@ -137,6 +137,15 @@ public class ItemDetailController {
         } catch (Exception e) {
             return ResponseEntity.status(401).body("Invalid token");
         }
+
+        // 상품 수정 권한이 있는 사용자만 허용
+        if (!redisPermissionRepository.hasWritePermission(claims.getSubject(), "/market/itemDetail")) {
+            Map<String, Object> result = new HashMap<>();
+            result.put(Constant.RESULT, Constant.RESULT_FAILURE);
+            result.put(Constant.OUT_RESULT_MSG, "적합한 권한이 아닙니다.");
+            return ResponseEntity.ok(result);
+        }
+
         inData.put("userId", (String) claims.get("userId"));
         inData.put("userSeq", claims.get("userSeq"));
 
@@ -165,8 +174,7 @@ public class ItemDetailController {
         }
 
         // 호출마다 비용이 들기 때문에 상품 수정 권한(2 이상)이 있는 사용자만 허용
-        int authGrade = redisPermissionRepository.getPermission(claims.getSubject(), "/market/itemDetail").orElse(0);
-        if (authGrade < 2) {
+        if (!redisPermissionRepository.hasWritePermission(claims.getSubject(), "/market/itemDetail")) {
             Map<String, Object> result = new HashMap<>();
             result.put(Constant.RESULT, Constant.RESULT_FAILURE);
             result.put(Constant.OUT_RESULT_MSG, "적합한 권한이 아닙니다.");

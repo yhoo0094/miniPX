@@ -2,7 +2,6 @@ package com.mpx.minipx.controller.common;
 
 import java.net.MalformedURLException;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,8 +22,12 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.mpx.minipx.entity.TbCodeDetail;
 import com.mpx.minipx.framework.util.Constant;
+import com.mpx.minipx.framework.util.FileUtil;
+import com.mpx.minipx.framework.util.JwtUtil;
+import com.mpx.minipx.repository.RedisPermissionRepository;
 import com.mpx.minipx.service.common.CommonService;
 
+import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -33,9 +36,11 @@ import jakarta.servlet.http.HttpServletResponse;
 public class CommonController {
 
     private final CommonService commonService;
+    private final RedisPermissionRepository redisPermissionRepository;
 
-    public CommonController(CommonService commonService) {
+    public CommonController(CommonService commonService, RedisPermissionRepository redisPermissionRepository) {
         this.commonService = commonService;
+        this.redisPermissionRepository = redisPermissionRepository;
     }
     
     @Value("${jwt.secret}")
@@ -63,16 +68,34 @@ public class CommonController {
      * @설명: QuillEditor 이미지 업로드
      */
     @PostMapping("/quillUploadImage")
-    public Map<String, Object> quillUploadImage(@RequestParam("file") MultipartFile file) throws Exception {
+    public ResponseEntity<?> quillUploadImage(@RequestParam("file") MultipartFile file,
+                                              HttpServletRequest request) throws Exception {
+        // 사용자 정보 추출
+        String accessToken = JwtUtil.extractTokenFromCookies(request, "accessToken");
+        Claims claims;
+        try {
+            claims = JwtUtil.validateToken(accessToken, jwtSecret);
+        } catch (Exception e) {
+            return ResponseEntity.status(401).body("Invalid token");
+        }
+
+        Map<String, Object> result = new HashMap<>();
+
+        // 에디터는 매뉴얼 작성에만 쓰므로 매뉴얼 수정 권한이 있는 사용자만 허용
+        if (!redisPermissionRepository.hasWritePermission(claims.getSubject(), "/info/mngManual")) {
+            result.put(Constant.RESULT, Constant.RESULT_FAILURE);
+            result.put(Constant.OUT_RESULT_MSG, "적합한 권한이 아닙니다.");
+            return ResponseEntity.ok(result);
+        }
+
         // 1) 확장자/사이즈 검증
         // 2) 저장 (로컬/디스크/S3 등)
         // 3) 접근 가능한 URL 반환
         String url = commonService.quillUploadImage(file);
 
-        Map<String, Object> result = new HashMap<>();
         result.put(Constant.RESULT, Constant.RESULT_SUCCESS);
         result.put(Constant.OUT_DATA, Map.of("url", url));
-        return result;
+        return ResponseEntity.ok(result);
     }    
     
     /**
@@ -83,7 +106,12 @@ public class CommonController {
      */
     @GetMapping("/getQuillImage/{fileName}")
     public ResponseEntity<Resource> getQuillImage(@PathVariable String fileName) throws MalformedURLException {
-        Path filePath = Paths.get(quillImagePath).resolve(fileName);
+        Path filePath;
+        try {
+            filePath = FileUtil.resolveInside(quillImagePath, fileName);
+        } catch (IllegalStateException e) {
+            return ResponseEntity.noContent().build();
+        }
         Resource resource = new UrlResource(filePath.toUri());
         return ResponseEntity.ok()
           .contentType(MediaType.IMAGE_JPEG) // 확장자에 맞춰 결정

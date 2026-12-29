@@ -22,6 +22,8 @@ import com.mpx.minipx.controller.common.BaseController;
 import com.mpx.minipx.dto.market.ItemImage;
 import com.mpx.minipx.framework.util.Constant;
 import com.mpx.minipx.framework.util.FileUtil;
+import com.mpx.minipx.repository.SimilarSearchCacheRepository;
+import com.mpx.minipx.service.admin.MngPoliService;
 import com.mpx.minipx.service.common.QdrantService;
 
 import lombok.RequiredArgsConstructor;
@@ -43,6 +45,8 @@ public class ItemService {
     private String imageBasePath;    
 
     private final QdrantService qdrantService;
+    private final SimilarSearchCacheRepository similarSearchCache;
+    private final MngPoliService mngPoliService;
 
     @Value("${item.similar.min-score:0.55}")
     private double similarMinScore;     // 비슷한 상품으로 보여줄 최소 유사도
@@ -54,6 +58,7 @@ public class ItemService {
     private int similarLimit;           // 비슷한 상품 최대 개수
 
     private static final int SIMILAR_SEARCH_TOP_K = 30;   // Qdrant에서 가져올 후보 수
+    private static final int SIMILAR_CACHE_MAX_LENGTH = 50;   // 이보다 긴 검색어는 다시 쓰일 일이 적어 저장하지 않는다
 
     /**
      * @메소드명: getItemList
@@ -90,8 +95,7 @@ public class ItemService {
     	}
 
     	try {
-    		float[] vector = qdrantService.embedQuery(qdrantService.buildItemSearchText(itemNm));
-    		List<Map<String, Object>> hits = qdrantService.searchItems(vector, SIMILAR_SEARCH_TOP_K, null);
+    		List<Map<String, Object>> hits = findSimilarHits(itemNm);
     		if (hits.isEmpty()) {
     			return result;
     		}
@@ -121,6 +125,39 @@ public class ItemService {
     		log.warn("비슷한 상품 조회 실패(상품명 검색 결과만 표시): " + e.getMessage());
     	}
     	return result;
+    }
+
+    /**
+     * @메소드명: findSimilarHits
+     * @작성자: KimSangMin
+     * @생성일: 2026. 12. 29.
+     * @설명: 검색어와 비슷한 상품의 일련번호와 유사도 조회
+     *        - 저장된 검색 결과 → 저장된 검색어 벡터 → 새로 계산 순서로 찾는다.
+     *        - 관리자홈에서 캐시를 끄면 항상 새로 계산한다.
+     *        - 가격, 품절여부 등은 바뀔 수 있어 저장하지 않고 항상 DB에서 읽는다.
+     */
+    private List<Map<String, Object>> findSimilarHits(String itemNm) {
+    	String searchText = qdrantService.buildItemSearchText(itemNm);
+    	if (itemNm.length() > SIMILAR_CACHE_MAX_LENGTH || !mngPoliService.isSimilarCacheOn()) {
+    		return qdrantService.searchItems(qdrantService.embedQuery(searchText), SIMILAR_SEARCH_TOP_K, null);
+    	}
+
+    	String queryKey = qdrantService.getQueryKey(searchText);
+    	// 검색하는 동안 상품이 바뀌면 옛 버전으로 저장되도록 버전을 먼저 읽는다
+    	String version = similarSearchCache.getVersion();
+    	List<Map<String, Object>> hits = similarSearchCache.getHits(version, queryKey);
+    	if (hits != null) {
+    		return hits;
+    	}
+
+    	float[] vector = similarSearchCache.getVector(queryKey);
+    	if (vector == null) {
+    		vector = qdrantService.embedQuery(searchText);
+    		similarSearchCache.saveVector(queryKey, vector);
+    	}
+    	hits = qdrantService.searchItems(vector, SIMILAR_SEARCH_TOP_K, null);
+    	similarSearchCache.saveHits(version, queryKey, hits);
+    	return hits;
     }
 
     /**

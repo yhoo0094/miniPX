@@ -216,6 +216,7 @@ type AiEventRow = {
   eventType: 'USER_MSG' | 'ASSIST_MSG' | 'TOOL_CALL' | 'TOOL_OUTPUT';
   role?: string | null;
   toolNm?: string | null;
+  llmModel?: string | null;   // 답변한 모델
   callId?: string | null;
   contentText?: string | null;
   contentJson?: string | null;
@@ -443,7 +444,7 @@ const eventsToChatMessages = (events: AiEventRow[]): ChatMessage[] => {
         role: 'bot',
         text: t,
         html: renderMarkdownToHtml(t),
-        metaText: meta,
+        metaText: ev.llmModel ? `${meta} · 답변 모델: ${ev.llmModel}` : meta,
       });
       continue;
     }

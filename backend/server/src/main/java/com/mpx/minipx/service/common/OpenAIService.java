@@ -2,6 +2,7 @@ package com.mpx.minipx.service.common;
 
 import java.sql.Timestamp;
 import java.util.*;
+import java.util.function.Function;
 
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -10,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mpx.minipx.controller.common.BaseController;
 import com.mpx.minipx.dto.common.AiAnswerResult;
@@ -39,7 +41,14 @@ public class OpenAIService {
     @Autowired
     private TbUserRepository tbUserRepository;
 
+    @Autowired
+    private MacChatService macChatService;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
+
+    private static final int MAX_ROUNDS = 5;
+    private static final String NO_ANSWER = "(no answer)";
+    private static final Integer ADMIN_ROLE_SEQ = 3;	//관리자 권한그룹일련번호
 
     public OpenAIService(Optional<OpenAIClient> client,
                          QdrantService qdrantService,
@@ -68,12 +77,19 @@ public class OpenAIService {
             return aiAnswerResult;
     	}
     	
+    	//Mac mini 모델은 관리자만 시험용으로 쓸 수 있다
+    	boolean useMac = "mac".equals(inData.get("model"));
+    	if (useMac && !ADMIN_ROLE_SEQ.equals(user.getRoleSeq())) {
+            aiAnswerResult.setAnswer("Mac mini 모델은 관리자만 사용할 수 있습니다.");
+            return aiAnswerResult;
+    	}
+    	
     	long ensuredSessionId = ensureSession(loginUserSeq, sessionId, userInput);
  	
     	
-    	//토큰 사용량 초과 여부 확인
+    	//토큰 사용량 초과 여부 확인(요금이 없는 Mac mini 모델은 한도와 관계없이 쓴다)
     	Boolean isTokenOver = sqlSession.selectOne("com.mpx.minipx.mapper.AiMapper.isTokenOver", inData);
-    	if(isTokenOver) {
+    	if(isTokenOver && !useMac) {
             aiAnswerResult.setSessionId(ensuredSessionId);
             aiAnswerResult.setAnswer("월간 질문한도를 초과하였습니다. 관리자에게 문의해주세요.");
             return aiAnswerResult;      		
@@ -81,8 +97,6 @@ public class OpenAIService {
     	
         int turnNo = nextTurnNo(ensuredSessionId);
         long turnId = createTurn(loginUserSeq, ensuredSessionId, turnNo, userInput);       	
-
-        int eventSeq = 1;
 
         // 1) 히스토리 로딩
         List<ResponseInputItem> inputs =
@@ -98,7 +112,7 @@ public class OpenAIService {
             )
         );
 
-        insertEvent(loginUserSeq, turnId, eventSeq++, "USER_MSG", "user",
+        insertEvent(loginUserSeq, turnId, 1, "USER_MSG", "user",
             null, null, userInput, null);
 
         // 3) OpenAI 설정
@@ -125,12 +139,12 @@ public class OpenAIService {
 				* 상품명이 일부라도 주어지면 itemNm으로 조회한다. “라면”, “샴푸” 같은 상품 종류도 itemNm에 한 단어로 넣는다.
 				* 사용자가 “식품/화장품/기타”를 명시하면 itemType을 넣고, 없으면 생략한다.
 				* 품절 상품을 굳이 포함해달라는 요청이 명시적으로 있지 않으면 excludeSoldOut=true를 유지한다.
-				* “싼 순/비싼 순/최신순” 같은 요구가 있으면 sort에 매핑한다.
+				* “싼 순/비싼 순/최신순/잘 팔리는 순” 같은 요구가 있으면 sort에 매핑한다. 전체 상품에서 찾으면 itemNm은 생략한다.
 				* 기본 limit는 과도하게 크지 않게(예: 10~30) 잡고, 필요 시 offset으로 추가 조회한다.
 			3) 0건 처리(강제 규칙): AiGetItemList 결과가 0건이면 즉시 AiGetDetailItemList 호출
 			- AiGetItemList 결과가 0건이면 설명 없이 곧바로 AiGetDetailItemList를 호출한다.
         		* userQuery에는 찾는 상품의 종류와 특징만 핵심 단어로 넣는다. 개수, 가격 순서, 부탁하는 말은 뺀다(예: “매운 라면”).
-        		* 사용자가 itemType을 명시했으면 함께 넣고, 아니면 생략한다.
+        		* 상품 분류는 따로 지정할 수 없다. 사용자가 분류를 말했으면 userQuery에 함께 넣는다(예: “화장품 보습 크림”).
 			4) 상품 검색 2차/보강: 필요한 경우 추가 툴 호출(여러 번 왕복 가능)
 			- 다음 상황이면 추가 호출로 보강한다.
 				* 결과가 너무 많아 특정이 어려움 → 정렬 변경/키워드 정교화/limit 조정/페이지네이션(offset)으로 재조회
@@ -163,7 +177,7 @@ public class OpenAIService {
     	       * itemSeq (optional): 상품일련번호
     	       * itemNm (optional): 상품명
     	       * itemType (optional): 상품 분류("식품" | "화장품" | "기타")
-    	       * sort (optional, default="상품명_오름차순"): 정렬 기준("단위가격_오름차순" | "단위가격_내림차순" | "등록일_내림차순")
+    	       * sort (optional, default="상품명_오름차순"): 정렬 기준("단위가격_오름차순" | "단위가격_내림차순" | "등록일_내림차순" | "판매량_내림차순")
     	       * excludeSoldOut (optional, default=true): 품절 제외 여부
     	       * limit (optional)
     	       * offset (optional)
@@ -173,7 +187,6 @@ public class OpenAIService {
                - 용도: 자세한 설명이 포함된 상품 목록 조회
                - 파라미터:
             	 * userQuery: 찾는 상품의 종류와 특징(핵심 단어)
-            	 * itemType (optional): 상품 분류("식품" | "화장품" | "기타")
                - 리턴: 상품일련번호/상품명/낱개가격/판매단위/가격/상품분류/상품상세분류/품절여부/판매량/등록일/상품상세정보      
 
             3) AiGetManualList
@@ -185,7 +198,6 @@ public class OpenAIService {
 
         ResponseCreateParams.Builder builder =
             ResponseCreateParams.builder()
-                .model(chatModel)
                 .instructions(instructions)
                 .addTool(AiGetItemList.class)
                 .addTool(AiGetDetailItemList.class)
@@ -193,102 +205,153 @@ public class OpenAIService {
                 .reasoning(Reasoning.builder().effort(ReasoningEffort.LOW).build())
                 .maxOutputTokens(4096);   // 추론에 쓰는 토큰 포함
 
-        final int MAX_ROUNDS = 5;
+        int[] eventSeq = {2};	//1번은 사용자 질문
+        aiAnswerResult.setSessionId(ensuredSessionId);
+        aiAnswerResult.setTurnId(turnId);
+        aiAnswerResult.setTurnNo(turnNo);
 
-        try {
-            for (int round = 0; round < MAX_ROUNDS; round++) {
-
-                builder.input(ResponseCreateParams.Input.ofResponse(inputs));
-                Response response = openAIClient.responses().create(builder.build());
-                addTurnUsage(loginUserSeq, turnId, response);
-
-                boolean hasToolCall = false;
-                List<ResponseFunctionToolCall> toolCalls = new ArrayList<>();
-
-                for (var item : response.output()) {
-
-                    // 추론 항목은 함께 나온 툴 호출과 같이 돌려보내야 다음 요청에서 추론이 이어진다
-                    if (item.isReasoning()) {
-                        inputs.add(ResponseInputItem.ofReasoning(item.asReasoning()));
-                        continue;
-                    }
-
-                    if (item.isFunctionCall()) {
-                        hasToolCall = true;
-                        ResponseFunctionToolCall fc = item.asFunctionCall();
-
-                        inputs.add(ResponseInputItem.ofFunctionCall(fc));
-
-                        long toolCallId = insertToolCall(loginUserSeq, turnId, round, fc);
-                        cacheToolCallId(fc.callId(), toolCallId);
-
-                        insertEvent(loginUserSeq, turnId, eventSeq++, "TOOL_CALL", "tool",
-                            fc.name(), fc.callId(), null, safeToJson(fc));
-
-                        toolCalls.add(fc);
-                        continue;
-                    }
-
-                    if (item.message().isPresent()) {
-                        ResponseOutputMessage msg = item.message().get();
-                        inputs.add(ResponseInputItem.ofResponseOutputMessage(msg));
-
-                        String txt = extractTextFromMessage(msg);
-                        if (txt != null) {
-                            insertEvent(loginUserSeq, turnId, eventSeq++, "ASSIST_MSG",
-                                "assistant", null, null, txt, null);
-                        }
-                    }
+        // 4) Mac mini 모델로 답변. 답하지 못하면 외부 API로 처음부터 다시 한다
+        String macError = null;
+        if (useMac) {
+            ModelAnswer macAnswer = null;
+            try {
+                long deadline = macChatService.start();
+                builder.model(macChatService.getModel());
+                macAnswer = askModel(params -> macChatService.respond(params, deadline),
+                    builder, new ArrayList<>(inputs), loginUserSeq, turnId, eventSeq, false);
+                if (!macAnswer.completed() || macAnswer.text().isBlank() || NO_ANSWER.equals(macAnswer.text())) {
+                    macError = "답변을 완성하지 못함(" + macAnswer.rounds() + "회 요청)";
                 }
-
-                if (!hasToolCall) {
-                    String answer = extractText(response);
-                    updateTurnFinish(loginUserSeq, turnId, answer, round + 1, "01", null, null);
-                    touchSession(ensuredSessionId);
-                    
-                    aiAnswerResult.setSessionId(ensuredSessionId);
-                    aiAnswerResult.setTurnId(turnId);
-                    aiAnswerResult.setTurnNo(turnNo);
-                    aiAnswerResult.setAnswer(answer);
-                    return aiAnswerResult;
-                }
-
-                for (ResponseFunctionToolCall fc : toolCalls) {
-                    long start = System.currentTimeMillis();
-                    Object result = dispatchToolCall(fc);
-                    long end = System.currentTimeMillis();
-
-                    inputs.add(
-                        ResponseInputItem.ofFunctionCallOutput(
-                            ResponseInputItem.FunctionCallOutput.builder()
-                                .callId(fc.callId())
-                                .outputAsJson(result)
-                                .build()
-                        )
-                    );
-
-                    long toolCallId = getToolCallId(fc.callId());
-                    insertToolResult(toolCallId, result);
-                    updateToolCallTiming(loginUserSeq, toolCallId, start, end);
-
-                    insertEvent(loginUserSeq, turnId, eventSeq++, "TOOL_OUTPUT", "tool",
-                        fc.name(), fc.callId(), null, safeToJson(result));
-                }
+            } catch (Exception e) {
+                if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+                macError = e.getClass().getSimpleName() + ": " + e.getMessage();
             }
 
-            String answer = "요청이 복잡하여 처리하지 못했습니다.";
-            updateTurnFinish(loginUserSeq, turnId, answer, MAX_ROUNDS, "03", null, null);
-            
-            aiAnswerResult.setSessionId(ensuredSessionId);
-            aiAnswerResult.setTurnId(turnId);
-            aiAnswerResult.setTurnNo(turnNo);
-            aiAnswerResult.setAnswer(answer);
-            return aiAnswerResult;            
+            if (macError == null) {
+                updateTurnFinish(loginUserSeq, turnId, macAnswer.text(), macChatService.getModel(),
+                    macAnswer.rounds(), "01", null, null);
+                touchSession(ensuredSessionId);
+                aiAnswerResult.setAnswer(macAnswer.text());
+                aiAnswerResult.setAnswerModel("mac");
+                return aiAnswerResult;
+            }
+            log.warn("Mac mini 상담 모델 실패: " + macError);
+
+            if (isTokenOver) {
+                String answer = "Mac mini 모델이 답하지 못했고, 월간 질문한도를 초과하여 외부 API로 바꾸지 못했습니다.";
+                updateTurnFinish(loginUserSeq, turnId, answer, macChatService.getModel(), null, "04", "MAC_ERROR", macError);
+                aiAnswerResult.setAnswer(answer);
+                aiAnswerResult.setAnswerModel("mac");
+                return aiAnswerResult;
+            }
+        }
+
+        // 5) 외부 API로 답변
+        aiAnswerResult.setAnswerModel("api");
+        aiAnswerResult.setModelSwitched(useMac);
+        String switchedCode = useMac ? "MAC_SWITCHED" : null;
+        try {
+            builder.model(chatModel);
+            ModelAnswer answer = askModel(params -> openAIClient.responses().create(params),
+                builder, inputs, loginUserSeq, turnId, eventSeq, true);
+            updateTurnFinish(loginUserSeq, turnId, answer.text(), chatModel, answer.rounds(),
+                answer.completed() ? "01" : "03", switchedCode, macError);
+            if (answer.completed()) touchSession(ensuredSessionId);
+            aiAnswerResult.setAnswer(answer.text());
+            return aiAnswerResult;
         } catch (Exception e) {
-            updateTurnFinish(loginUserSeq, turnId, "오류가 발생했습니다.",
+            updateTurnFinish(loginUserSeq, turnId, "오류가 발생했습니다.", chatModel,
                 null, "04", "OPENAI_ERROR", e.getMessage());
             throw e;
         }
+    }
+
+    // 모델의 답변(completed가 false면 요청 횟수를 다 쓰고도 답을 끝내지 못한 것)
+    private record ModelAnswer(String text, int rounds, boolean completed) {}
+
+    /**
+     * @메소드명: askModel
+     * @작성자: KimSangMin
+     * @생성일: 2027. 1. 1.
+     * @설명: 모델이 답변을 끝낼 때까지 툴을 실행하며 요청을 반복한다. countTokens가 true일 때만 사용량(크레딧)에 더한다.
+     */
+    private ModelAnswer askModel(Function<ResponseCreateParams, Response> model, ResponseCreateParams.Builder builder,
+                                 List<ResponseInputItem> inputs, long loginUserSeq, long turnId,
+                                 int[] eventSeq, boolean countTokens) {
+        Map<String, Long> toolCallIdMap = new HashMap<>();	//여러 상담이 동시에 처리되므로 상담마다 따로 둔다
+
+        for (int round = 0; round < MAX_ROUNDS; round++) {
+
+            builder.input(ResponseCreateParams.Input.ofResponse(inputs));
+            Response response = model.apply(builder.build());
+            if (countTokens) addTurnUsage(loginUserSeq, turnId, response);
+
+            boolean hasToolCall = false;
+            List<ResponseFunctionToolCall> toolCalls = new ArrayList<>();
+
+            for (var item : response.output()) {
+
+                // 추론 항목은 함께 나온 툴 호출과 같이 돌려보내야 다음 요청에서 추론이 이어진다
+                if (item.isReasoning()) {
+                    inputs.add(ResponseInputItem.ofReasoning(item.asReasoning()));
+                    continue;
+                }
+
+                if (item.isFunctionCall()) {
+                    hasToolCall = true;
+                    ResponseFunctionToolCall fc = item.asFunctionCall();
+
+                    inputs.add(ResponseInputItem.ofFunctionCall(fc));
+
+                    long toolCallId = insertToolCall(loginUserSeq, turnId, round, fc);
+                    toolCallIdMap.put(fc.callId(), toolCallId);
+
+                    insertEvent(loginUserSeq, turnId, eventSeq[0]++, "TOOL_CALL", "tool",
+                        fc.name(), fc.callId(), null, safeToJson(fc));
+
+                    toolCalls.add(fc);
+                    continue;
+                }
+
+                if (item.message().isPresent()) {
+                    ResponseOutputMessage msg = item.message().get();
+                    inputs.add(ResponseInputItem.ofResponseOutputMessage(msg));
+
+                    String txt = extractTextFromMessage(msg);
+                    if (txt != null) {
+                        insertEvent(loginUserSeq, turnId, eventSeq[0]++, "ASSIST_MSG",
+                            "assistant", null, null, txt, null);
+                    }
+                }
+            }
+
+            if (!hasToolCall) {
+                return new ModelAnswer(extractText(response), round + 1, true);
+            }
+
+            for (ResponseFunctionToolCall fc : toolCalls) {
+                long start = System.currentTimeMillis();
+                Object result = dispatchToolCall(fc);
+                long end = System.currentTimeMillis();
+
+                inputs.add(
+                    ResponseInputItem.ofFunctionCallOutput(
+                        ResponseInputItem.FunctionCallOutput.builder()
+                            .callId(fc.callId())
+                            .outputAsJson(result)
+                            .build()
+                    )
+                );
+
+                long toolCallId = toolCallIdMap.get(fc.callId());
+                insertToolResult(toolCallId, result);
+                updateToolCallTiming(loginUserSeq, toolCallId, start, end);
+
+                insertEvent(loginUserSeq, turnId, eventSeq[0]++, "TOOL_OUTPUT", "tool",
+                    fc.name(), fc.callId(), null, safeToJson(result));
+            }
+        }
+        return new ModelAnswer("요청이 복잡하여 처리하지 못했습니다.", MAX_ROUNDS, false);
     }
 
     /* ================================
@@ -305,51 +368,19 @@ public class OpenAIService {
         List<ResponseInputItem> inputs = new ArrayList<>();
 
         for (Map<String, Object> e : events) {
-            String type = (String) e.get("EVENT_TYPE");
-            String role = (String) e.get("ROLE");
+            String text = (String) e.get("CONTENT_TEXT");
+            if (text == null) continue;
 
-            try {
-                switch (type) {
-                    case "USER_MSG":
-                    case "ASSIST_MSG":
-                        inputs.add(
-                            ResponseInputItem.ofMessage(
-                                ResponseInputItem.Message.builder()
-                                	.role(ResponseInputItem.Message.Role.USER)
-                                    .addInputTextContent((String)e.get("CONTENT_TEXT"))
-                                    .build()
-                            )
-                        );
-                        break;
-
-                    case "TOOL_CALL":
-//                        inputs.add(
-//                            ResponseInputItem.ofFunctionCall(
-//                                objectMapper.readValue(
-//                                    (String)e.get("CONTENT_JSON"),
-//                                    ResponseFunctionToolCall.class
-//                                )
-//                            )
-//                        );
-                        break;
-
-                    case "TOOL_OUTPUT":
-//                        inputs.add(
-//                            ResponseInputItem.ofFunctionCallOutput(
-//                                ResponseInputItem.FunctionCallOutput.builder()
-//                                    .callId((String)e.get("CALL_ID"))
-//                                    .outputAsJson(
-//                                        objectMapper.readValue(
-//                                            (String)e.get("CONTENT_JSON"),
-//                                            Object.class
-//                                        )
-//                                    )
-//                                    .build()
-//                            )
-//                        );
-                        break;
-                }
-            } catch (Exception ignore) {}
+            // AI가 한 답변은 assistant로 넘겨야 사용자가 한 말과 구분된다
+            boolean isAnswer = "ASSIST_MSG".equals(e.get("EVENT_TYPE"));
+            inputs.add(
+                ResponseInputItem.ofEasyInputMessage(
+                    EasyInputMessage.builder()
+                        .role(isAnswer ? EasyInputMessage.Role.ASSISTANT : EasyInputMessage.Role.USER)
+                        .content(text)
+                        .build()
+                )
+            );
         }
         return inputs;
     }
@@ -363,7 +394,7 @@ public class OpenAIService {
         }
         Integer exists = sqlSession.selectOne(
             "com.mpx.minipx.mapper.AiMapper.existsAiSession",
-            Map.of("sessionId", sessionId)
+            Map.of("sessionId", sessionId, "loginUserSeq", loginUserSeq)
         );
         return (exists == null || exists == 0)
             ? createSession(loginUserSeq, userInput)
@@ -411,15 +442,6 @@ public class OpenAIService {
     /* ================================
        Tool / Event helpers
        ================================ */
-    private final Map<String, Long> toolCallIdMap = new HashMap<>();
-
-    private void cacheToolCallId(String callId, long id) {
-        toolCallIdMap.put(callId, id);
-    }
-    private long getToolCallId(String callId) {
-        return toolCallIdMap.get(callId);
-    }
-
     private long insertToolCall(long loginUserSeq, long turnId, int round, ResponseFunctionToolCall fc) {
         Map<String,Object> p = new HashMap<>();
         p.put("turnId", turnId);
@@ -477,11 +499,12 @@ public class OpenAIService {
         sqlSession.insert("com.mpx.minipx.mapper.AiMapper.insertAiEvent", p);
     }
 
-    private void updateTurnFinish(long loginUserSeq, long turnId, String answer, Integer rounds,
+    private void updateTurnFinish(long loginUserSeq, long turnId, String answer, String llmModel, Integer rounds,
                                   String rscd, String errCd, String errMsg) {
         Map<String,Object> p = new HashMap<>();
         p.put("turnId", turnId);
         p.put("finalAnswer", answer);
+        p.put("llmModel", llmModel);
         p.put("roundCount", rounds);
         p.put("aiFinishRscd", rscd);
         p.put("errorCode", errCd);
@@ -578,8 +601,8 @@ public class OpenAIService {
                     // 1) 질문 임베딩
                     float[] qv = qdrantService.embedQuery(args.userQuery);
 
-                    // 2) Qdrant 검색
-                    List<Map<String, Object>> hits = qdrantService.searchItems(qv, topK, args.itemType);
+                    // 2) Qdrant 검색(AI가 분류를 잘못 고르면 엉뚱한 상품만 나오므로 전체에서 찾는다)
+                    List<Map<String, Object>> hits = qdrantService.searchItems(qv, topK, null);
 
                     // 3) itemSeq 목록 + 점수 매핑(순서 유지)
                     List<Integer> itemSeqList = new ArrayList<>();
@@ -626,8 +649,8 @@ public class OpenAIService {
                     // 1) 질문 임베딩
                     float[] qv = qdrantService.embedQuery(args.userQuery);
 
-                    // 2) Qdrant 검색
-                    List<Map<String, Object>> hits = qdrantService.searchManuals(qv, topK, args.manualDvcdNm);
+                    // 2) Qdrant 검색(AI가 없는 구분을 지어내면 0건이 되므로 전체에서 찾는다)
+                    List<Map<String, Object>> hits = qdrantService.searchManuals(qv, topK, null);
 
                     // 3) manualSeq 목록 + 점수 매핑(순서 유지)
                     List<Integer> manualSeqList = new ArrayList<>();
@@ -693,7 +716,7 @@ public class OpenAIService {
             .flatMap(c -> c.outputText().stream())
             .map(ot -> ot.text())
             .reduce((first, second) -> second)
-            .orElse("(no answer)");
+            .orElse(NO_ANSWER);
     }
 
     // ==========================================================
@@ -713,14 +736,14 @@ public class OpenAIService {
     ) {}
 
     //상품 설명을 기반으로 문의와 연관된 상품 목록 조회
+    @JsonIgnoreProperties(ignoreUnknown = true)	//AI가 없는 항목을 덧붙여도 오류로 끝나지 않게 한다
     public record AiGetDetailItemList(
-		String userQuery,
-		String itemType
+		String userQuery
     ) {}    
     
     //매뉴얼 정보 조회
+    @JsonIgnoreProperties(ignoreUnknown = true)	//AI가 없는 항목을 덧붙여도 오류로 끝나지 않게 한다
     public record AiGetManualList(
-		String userQuery,		//사용자 질문
-		String manualDvcdNm
+		String userQuery		//사용자 질문
     ) {}      
 }

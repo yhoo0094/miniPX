@@ -4,6 +4,11 @@
       <div class="counsel-text-box" v-show="isOpenCounsel">
         <div class="bubble">
           <button class="close-button" @click="isOpenCounsel = false">&times;</button>
+          <!-- 답변 모델 선택(관리자 시험용) -->
+          <div v-if="isAdmin" class="model-select">
+            <span>답변 모델</span>
+            <BaseDropdown v-model="chatModel" :options="modelOptions" :disabled="isLoading" />
+          </div>
           <div class="chat-content" ref="chatContentRef">
             <template v-for="msg in messages" :key="msg.id">
               <div class="chat-row" :class="msg.role">
@@ -14,6 +19,7 @@
                   <template v-else>
                     <div v-if="msg.role === 'bot'" class="chat-bubble-content" v-html="msg.html || msg.text"></div>
                     <div v-else>{{ msg.text }}</div>
+                    <div v-if="msg.modelText" class="chat-model">{{ msg.modelText }}</div>
                   </template>
                 </div>
               </div>
@@ -46,12 +52,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, nextTick } from 'vue';
+import { ref, computed, nextTick } from 'vue';
 import counsel from '@/assets/img/counsel.png';
 import api from '@/plugins/axios';
 import BaseInput from '@/components/common/BaseInput.vue';
 import BaseTextarea from '@/components/common/BaseTextarea.vue';
 import BaseButton from '@/components/common/BaseButton.vue';
+import BaseDropdown from '@/components/common/BaseDropdown.vue';
 import TypingDots from '@/components/common/TypingDots.vue';
 import { renderMarkdownToHtml } from '@/utils/useMarkdown';
 import { useUserStore } from '@/stores/userStore';
@@ -63,6 +70,13 @@ const isLoading = ref(false);
 const chatContentRef = ref<HTMLElement | null>(null);
 const userStore = useUserStore();
 
+const isAdmin = computed(() => userStore.roleSeq === 3);
+const chatModel = ref('api');
+const modelOptions = [
+  { codeDetail: 'api', codeDetailNm: '외부 API' },
+  { codeDetail: 'mac', codeDetailNm: 'Mac mini' },
+];
+
 const isDesktop = !/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
 
 interface ChatMessage {
@@ -71,6 +85,7 @@ interface ChatMessage {
   text: string;         // 원본 텍스트 (Markdown)
   html?: string;        // 변환된 HTML
   isPending?: boolean; // 로딩 중인 답변 여부
+  modelText?: string;  // 답변한 모델 안내
 }
 
 const messages = ref<ChatMessage[]>([
@@ -86,8 +101,18 @@ const clickCounselImg = () => {
   isOpenCounsel.value = !isOpenCounsel.value;
 };
 
+//답변한 모델 안내 문구(관리자에게만 표시)
+const getModelText = (answerModel?: string, modelSwitched?: boolean) => {
+  if (!isAdmin.value) return '';
+  if (modelSwitched) return 'Mac mini 모델이 답하지 못해 외부 API로 답했습니다.';
+  return modelOptions.find((option) => option.codeDetail === answerModel)?.codeDetailNm || '';
+};
+
 //문의하기 버튼 클릭
 const clickCounselBtn = async () => {
+  // 처리 중에 Enter로 질문이 겹쳐 전송되는 것을 막는다
+  if (isLoading.value) return;
+
   if (!question.value.trim()) {
     alert('질문을 입력해주세요.');
     return;
@@ -117,7 +142,8 @@ const clickCounselBtn = async () => {
   try {
     const response = await api.post('/openai/getAiAnswer', {
       question: currentQuestion,
-      sessionId: sessionId.value
+      sessionId: sessionId.value,
+      model: isAdmin.value ? chatModel.value : undefined,
     });
     const botText = response.data['answer'] as string;
     sessionId.value = response.data['sessionId'];
@@ -129,6 +155,7 @@ const clickCounselBtn = async () => {
         ...messages.value[index],
         text: botText,
         html: renderMarkdownToHtml(botText),
+        modelText: getModelText(response.data['answerModel'], response.data['modelSwitched']),
         isPending: false,
       };
     }
@@ -224,6 +251,22 @@ const scrollToBottom = async () => {
 
 .close-button:hover {
   color: #f00;
+}
+
+/* 답변 모델 선택 */
+.model-select {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  padding-right: 2rem;   /* 닫기 버튼과 겹침 방지 */
+}
+
+/* 답변한 모델 안내 */
+.chat-model {
+  margin-top: 0.4rem;
+  font-size: 0.75rem;
+  color: #64748b;
 }
 
 /* 공통 행 스타일 */

@@ -151,6 +151,7 @@
     <update id="updateAiTurnFinish" parameterType="map">
       UPDATE tb_ai_turn
       SET FINAL_ANSWER = #{finalAnswer},
+          LLM_MODEL = #{llmModel},			/*답변한 LLM모델*/
           ROUND_COUNT = #{roundCount},
           AI_FINISH_RSCD = #{aiFinishRscd},
           ERROR_CODE = #{errorCode},

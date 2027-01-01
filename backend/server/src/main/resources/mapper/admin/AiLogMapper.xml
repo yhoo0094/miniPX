@@ -88,6 +88,7 @@
           E.EVENT_ID      AS eventId
         , E.TURN_ID       AS turnId
         , T.TURN_NO       AS turnNo
+        , T.LLM_MODEL     AS llmModel     /*답변한 LLM모델*/
         , E.SEQ_NO        AS seqNo
         , E.EVENT_TYPE    AS eventType
         , E.ROLE          AS role

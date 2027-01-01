@@ -1,17 +1,23 @@
 package com.mpx.minipx.service.common;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -64,6 +70,17 @@ class OpenAIServiceTests {
     private final BlockingQueue<JsonNode> requests = new LinkedBlockingQueue<>();
     private final Map<Long, Long> turnByToolCall = new ConcurrentHashMap<>();
     private volatile String toolCall = null;
+    // 가짜 Mac mini: 받은 요청(주소, 내용, 인증 값)과 답변 방식
+    private final BlockingQueue<JsonNode> macLoads = new LinkedBlockingQueue<>();
+    private final BlockingQueue<JsonNode> macRequests = new LinkedBlockingQueue<>();
+    private final List<String> macKeys = new CopyOnWriteArrayList<>();
+    private final Map<Long, Map<String, Object>> finishedTurns = new ConcurrentHashMap<>();
+    private volatile int macLoadStatus = 200;
+    private volatile String macOutput = ANSWER.replace("답변", "맥 답변");
+    private volatile long macDelay = 0;     // 툴 결과를 받은 뒤의 요청에만 적용
+    private volatile boolean tokenOver = false;
+    private HttpServer macServer;
+    private TbUser user;
     private ExecutorService serverThreads;
     private HttpServer server;
     private SqlSessionTemplate sqlSession;
@@ -90,9 +107,38 @@ class OpenAIServiceTests {
         });
         server.start();
 
+        macServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        macServer.setExecutor(serverThreads);
+        macServer.createContext("/api/generate", exchange -> {
+            macLoads.add(json.readTree(exchange.getRequestBody()));
+            exchange.sendResponseHeaders(macLoadStatus, -1);
+            exchange.close();
+        });
+        macServer.createContext("/v1/responses", exchange -> {
+            JsonNode request = json.readTree(exchange.getRequestBody());
+            macRequests.add(request);
+            macKeys.add(exchange.getRequestHeaders().getFirst("Authorization"));
+            boolean hasOutput = request.get("input").toString().contains("function_call_output");
+            try {
+                if (hasOutput) Thread.sleep(macDelay);
+            } catch (InterruptedException e) {
+                exchange.close();
+                return;
+            }
+            byte[] body = ("""
+                {"id":"resp_1","object":"response","created_at":1,"model":"test","status":"completed",
+                 "parallel_tool_calls":true,"tool_choice":"auto","tools":[],"output":["""
+                + (toolCall != null && !hasOutput ? toolCall : macOutput) + "]}").getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        macServer.start();
+
         sqlSession = mock(SqlSessionTemplate.class);
         when(sqlSession.selectOne(anyString(), any())).thenAnswer(call -> switch (call.getArgument(0, String.class)) {
-            case MAPPER + "isTokenOver" -> false;
+            case MAPPER + "isTokenOver" -> tokenOver;
             // 10번 세션의 주인은 1번 사용자다
             case MAPPER + "existsAiSession" -> Map.of("sessionId", 10L, "loginUserSeq", 1L).equals(call.getArgument(1)) ? 1 : 0;
             default -> null;
@@ -114,7 +160,16 @@ class OpenAIServiceTests {
             return 1;
         });
 
-        TbUser user = new TbUser();
+        when(sqlSession.update(anyString(), any())).thenAnswer(call -> {
+            if (call.getArgument(0, String.class).endsWith("updateAiTurnFinish")) {
+                Map<String, Object> row = call.getArgument(1);
+                finishedTurns.put((Long) row.get("turnId"), row);
+            }
+            return 1;
+        });
+
+        user = new TbUser();
+        user.setRoleSeq(3);
         user.setAiOpenYn("Y");
         TbUserRepository users = mock(TbUserRepository.class);
         when(users.findByUserSeq(anyLong())).thenReturn(user);
@@ -126,19 +181,27 @@ class OpenAIServiceTests {
             qdrant, "test");
         ReflectionTestUtils.setField(service, "sqlSession", sqlSession);
         ReflectionTestUtils.setField(service, "tbUserRepository", users);
+        ReflectionTestUtils.setField(service, "macChatService", new MacChatService(
+            "http://127.0.0.1:" + macServer.getAddress().getPort(), "mac-test", Duration.ofSeconds(2), "5m"));
     }
 
     @AfterEach
     void tearDown() {
         server.stop(0);
+        macServer.stop(0);
         serverThreads.shutdownNow();
     }
 
     private AiAnswerResult ask(long userSeq, Long sessionId) {
+        return ask(userSeq, sessionId, null);
+    }
+
+    private AiAnswerResult ask(long userSeq, Long sessionId, String model) {
         Map<String, Object> inData = new HashMap<>();
         inData.put("loginUserSeq", userSeq);
         inData.put("sessionId", sessionId);
         inData.put("question", "질문");
+        inData.put("model", model);
         return service.getAiAnswer(inData);
     }
 
@@ -213,5 +276,108 @@ class OpenAIServiceTests {
         ask(1L, null);
         requests.poll(5, TimeUnit.SECONDS);
         assertTrue(requests.poll(5, TimeUnit.SECONDS).get("input").toString().contains("상품 구매 방법"));
+    }
+
+    @Test
+    void usesExternalApiUnlessMacIsChosen() {
+        AiAnswerResult result = ask(1L, null);
+
+        assertEquals("api", result.getAnswerModel());
+        assertFalse(result.isModelSwitched());
+        assertEquals("test", requests.poll().get("model").asText());
+        assertTrue(macLoads.isEmpty() && macRequests.isEmpty());
+        assertEquals("test", finishedTurns.get(result.getTurnId()).get("llmModel"));
+        verify(sqlSession).update(eq(MAPPER + "addAiTurnUsage"), any());
+    }
+
+    @Test
+    void refusesMacForNonAdmin() {
+        for (Integer role : new Integer[] {1, 2, null}) {
+            user.setRoleSeq(role);
+            assertTrue(ask(1L, null, "mac").getAnswer().contains("관리자만"));
+        }
+        assertTrue(macLoads.isEmpty() && macRequests.isEmpty() && requests.isEmpty());
+        verify(sqlSession, never()).insert(anyString(), any());
+    }
+
+    @Test
+    void answersWithMacWithoutUsingCredit() {
+        toolCall = TOOL_CALL;
+        tokenOver = true;
+
+        AiAnswerResult result = ask(1L, null, "mac");
+
+        assertEquals("맥 답변", result.getAnswer());
+        assertEquals("mac", result.getAnswerModel());
+        assertFalse(result.isModelSwitched());
+        JsonNode load = macLoads.poll();
+        assertEquals("mac-test", load.get("model").asText());
+        assertEquals("5m", load.get("keep_alive").asText());
+        assertEquals("mac-test", macRequests.poll().get("model").asText());
+        assertEquals(List.of("Bearer ollama", "Bearer ollama"), macKeys, "실제 OpenAI 키를 보내면 안 된다");
+        assertTrue(requests.isEmpty());
+        assertEquals("mac-test", finishedTurns.get(result.getTurnId()).get("llmModel"));
+        verify(sqlSession, never()).update(eq(MAPPER + "addAiTurnUsage"), any());
+    }
+
+    @Test
+    void switchesToExternalApiWhenMacFails() {
+        macLoadStatus = 404;
+        assertSwitched(ask(1L, null, "mac"));
+        assertTrue(macRequests.isEmpty());
+
+        // 답변 없이 끝난 경우
+        macLoadStatus = 200;
+        macOutput = "";
+        assertSwitched(ask(1L, null, "mac"));
+
+        // Mac mini에 연결할 수 없는 경우
+        macServer.stop(0);
+        assertSwitched(ask(1L, null, "mac"));
+    }
+
+    @Test
+    void switchesWithinTimeLimitAndStartsOver() {
+        toolCall = TOOL_CALL;
+        macDelay = 10_000;
+
+        long started = System.nanoTime();
+        AiAnswerResult result = ask(1L, null, "mac");
+        long seconds = Duration.ofNanos(System.nanoTime() - started).toSeconds();
+
+        assertSwitched(result);
+        assertTrue(seconds < 6, "제한 시간(2초)을 넘기면 기다리지 않아야 한다: " + seconds + "초");
+        assertEquals(2, macRequests.size());
+        // Mac mini가 부른 툴 결과는 외부 API에 넘기지 않고 질문부터 다시 보낸다
+        assertEquals(1, requests.poll().get("input").size());
+    }
+
+    @Test
+    void doesNotSwitchWhenCreditIsUsedUp() {
+        tokenOver = true;
+        macLoadStatus = 500;
+
+        AiAnswerResult result = ask(1L, null, "mac");
+
+        assertTrue(result.getAnswer().contains("월간 질문한도"));
+        assertFalse(result.isModelSwitched());
+        assertTrue(requests.isEmpty());
+        assertEquals("04", finishedTurns.get(result.getTurnId()).get("aiFinishRscd"));
+    }
+
+    @Test
+    void sendsCounselOnlyToAllowedHost() {
+        assertThrows(IllegalStateException.class,
+            () -> new MacChatService("http://example.com:11434", "mac-test", Duration.ofSeconds(1), "5m"));
+    }
+
+    private void assertSwitched(AiAnswerResult result) {
+        assertEquals("답변", result.getAnswer());
+        assertEquals("api", result.getAnswerModel());
+        assertTrue(result.isModelSwitched());
+        Map<String, Object> turn = finishedTurns.get(result.getTurnId());
+        assertEquals("test", turn.get("llmModel"));
+        assertEquals("01", turn.get("aiFinishRscd"));
+        assertEquals("MAC_SWITCHED", turn.get("errorCode"));
     }
 }

@@ -10,7 +10,7 @@
 		SELECT T1.ITEM_SEQ                                                       AS "상품일련번호"
 			 , T1.ITEM_NM                                                        AS "상품명"
 			 , T1.PRICE                                                          AS "낱개가격"
-			 , T1.UNIT                                                           AS "가격"
+			 , T1.UNIT                                                           AS "판매단위"
 			 , T1.PRICE * T1.UNIT 												 AS "단위가격"
 			 , (SELECT CODE_DETAIL_NM FROM tb_code_detail WHERE CODE_GROUP = 'ITEM_TYPE_CODE' AND CODE_DETAIL = T1.ITEM_TYPE_CODE)	AS "상품분류"
 			 , (SELECT CODE_DETAIL_NM FROM tb_code_detail WHERE CODE_GROUP = 'ITEM_DTL_TYPE_CODE' AND CODE_DETAIL = T1.ITEM_DTL_TYPE_CODE) AS "상품상세분류"
@@ -45,6 +45,7 @@
 		   <when test="sort == '단위가격_오름차순'"> (T1.PRICE * T1.UNIT) ASC, T1.ITEM_NM ASC </when>
 		   <when test="sort == '단위가격_내림차순'"> (T1.PRICE * T1.UNIT) DESC, T1.ITEM_NM ASC </when>
 		   <when test="sort == '등록일_내림차순'"> T1.FST_REG_DTTI DESC, T1.ITEM_NM ASC </when>
+		   <when test="sort == '판매량_내림차순'"> ROUND(IFNULL(O.SALE_CNT, 0) / T1.UNIT) DESC, T1.ITEM_NM ASC </when>
 		   <otherwise> T1.ITEM_NM ASC </otherwise>
 		 </choose>		 
 		 <if test="limit != null">
@@ -60,7 +61,7 @@
 		SELECT T1.ITEM_SEQ                                                       AS "상품일련번호"
 			 , T1.ITEM_NM                                                        AS "상품명"
 			 , T1.PRICE                                                          AS "낱개가격"
-			 , T1.UNIT                                                           AS "가격"
+			 , T1.UNIT                                                           AS "판매단위"
 			 , T1.PRICE * T1.UNIT 												 AS "단위가격"
 			 , (SELECT CODE_DETAIL_NM FROM tb_code_detail WHERE CODE_GROUP = 'ITEM_TYPE_CODE' AND CODE_DETAIL = T1.ITEM_TYPE_CODE)	AS "상품분류"
 			 , (SELECT CODE_DETAIL_NM FROM tb_code_detail WHERE CODE_GROUP = 'ITEM_DTL_TYPE_CODE' AND CODE_DETAIL = T1.ITEM_DTL_TYPE_CODE) AS "상품상세분류"
@@ -123,8 +124,9 @@
       (#{loginUserSeq}, #{title}, #{llmModel}, #{loginUserSeq}, #{loginUserSeq})
     </insert>
     
+    <!-- 본인의 세션인지 확인(다른 사용자의 대화를 이어받지 못하게 한다) -->
     <select id="existsAiSession" parameterType="map" resultType="int">
-      SELECT COUNT(1) FROM tb_ai_session WHERE SESSION_ID = #{sessionId}
+      SELECT COUNT(1) FROM tb_ai_session WHERE SESSION_ID = #{sessionId} AND USER_SEQ = #{loginUserSeq}
     </select>
     
     <update id="touchAiSession" parameterType="map">
@@ -201,18 +203,19 @@
        #{loginUserSeq}, #{loginUserSeq})
     </insert>
     
+    <!-- 최근 대화를 limit개 골라 오래된 순서로 조회 -->
     <select id="selectRecentEventsBySession" parameterType="map" resultType="map">
-      SELECT
-        e.EVENT_TYPE,
-        e.ROLE,
-        e.CALL_ID,
-        e.CONTENT_TEXT,
-        e.CONTENT_JSON
-      FROM tb_ai_event e
-      JOIN tb_ai_turn t ON t.TURN_ID = e.TURN_ID
-      WHERE t.SESSION_ID = #{sessionId}
-      ORDER BY e.FST_REG_DTTI ASC
-      LIMIT #{limit}
+      SELECT r.EVENT_TYPE, r.CONTENT_TEXT
+      FROM (
+        SELECT t.TURN_NO, e.SEQ_NO, e.EVENT_ID, e.EVENT_TYPE, e.CONTENT_TEXT
+        FROM tb_ai_event e
+        JOIN tb_ai_turn t ON t.TURN_ID = e.TURN_ID
+        WHERE t.SESSION_ID = #{sessionId}
+          AND e.EVENT_TYPE IN ('USER_MSG', 'ASSIST_MSG')
+        ORDER BY t.TURN_NO DESC, e.SEQ_NO DESC, e.EVENT_ID DESC
+        LIMIT #{limit}
+      ) r
+      ORDER BY r.TURN_NO, r.SEQ_NO, r.EVENT_ID
     </select>	
     
 	<!--토큰 사용량 계산-->
